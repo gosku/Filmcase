@@ -586,7 +586,7 @@ class SetRecipeName(generic.View):
             recipe_operations.set_recipe_name(recipe=self.recipe, name=name)
         except recipe_operations.RecipeNameValidationError:
             return shortcuts.render(request, "recipes/_recipe_name_prompt.html", {
-                "recipe": self.recipe,
+                "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
                 "error": "Name must be 25 ASCII characters max.",
                 "show_form": True,
                 "submitted_name": name,
@@ -594,12 +594,16 @@ class SetRecipeName(generic.View):
         except Exception:
             structlog.get_logger().exception("Unexpected error in SetRecipeName.post")
             return shortcuts.render(request, "recipes/_recipe_name_prompt.html", {
-                "recipe": self.recipe,
+                "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
                 "error": "Something unexpected happened.",
                 "show_form": True,
                 "submitted_name": name,
             })
-        return shortcuts.render(request, "recipes/_recipe_name_row.html", {"recipe": self.recipe})
+        return shortcuts.render(
+            request,
+            "recipes/_recipe_name_row.html",
+            {"recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe)},
+        )
 
 
 class SetRecipeCoverImage(generic.View):
