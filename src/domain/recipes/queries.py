@@ -594,6 +594,18 @@ def _to_recipe_data(recipe: models.FujifilmRecipe) -> RecipeData:
     )
 
 
+def recipe_data_from_model(*, recipe: models.FujifilmRecipe) -> RecipeData:
+    """
+    Serialise a recipe model into a ``RecipeData`` value object.
+
+    For interface callers that need to hand a recipe to a template without
+    leaking the ORM instance. This is a pure in-memory projection with no
+    queries; ``image_count`` is read from an annotation when present and
+    defaults to zero otherwise.
+    """
+    return _to_recipe_data(recipe)
+
+
 def recipe_is_editable(*, recipe_id: int) -> bool:
     """
     Return True if the recipe has no associated Images.

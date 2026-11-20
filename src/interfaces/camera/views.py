@@ -45,7 +45,11 @@ class SelectSlot(generic.View):
                 return shortcuts.render(
                     request,
                     "recipes/_select_slot_partial.html",
-                    {"recipe": self.recipe, "slots": [], "error": _WRONG_TRANSPORT_ERROR},
+                    {
+                        "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
+                        "slots": [],
+                        "error": _WRONG_TRANSPORT_ERROR,
+                    },
                 )
             return http.JsonResponse({"error": _WRONG_TRANSPORT_ERROR}, status=400)
         if not self.recipe.name:
@@ -54,20 +58,21 @@ class SelectSlot(generic.View):
 
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
         is_htmx = request.headers.get("HX-Request")
+        recipe_data = recipe_queries.recipe_data_from_model(recipe=self.recipe)
         try:
             camera_slots = get_camera_slots_uc.get_camera_slots(recipe=self.recipe)
         except ptp_device.CameraConnectionError as e:
             if is_htmx:
-                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": self.recipe, "slots": [], "error": f"Camera connection error: {e}"})
+                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": recipe_data, "slots": [], "error": f"Camera connection error: {e}"})
             return http.JsonResponse({"error": f"Camera connection error: {e}"}, status=503)
         except ptp_device.CameraWriteError as e:
             if is_htmx:
-                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": self.recipe, "slots": [], "error": f"Camera write error: {e}"})
+                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": recipe_data, "slots": [], "error": f"Camera write error: {e}"})
             return http.JsonResponse({"error": f"Camera write error: {e}"}, status=500)
         except Exception:
             structlog.get_logger().exception("Unexpected error in SelectSlot.get")
             if is_htmx:
-                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": self.recipe, "slots": [], "error": "Unexpected error happened"})
+                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": recipe_data, "slots": [], "error": "Unexpected error happened"})
             return http.JsonResponse({"error": "Unexpected error happened"}, status=500)
         feasibility_by_slot = {f.slot_index: f for f in camera_slots.feasibility}
         slots = [
@@ -102,7 +107,7 @@ class SelectSlot(generic.View):
             request,
             template,
             {
-                "recipe": self.recipe,
+                "recipe": recipe_data,
                 "slots": slots,
                 "dropped_fields": camera_slots.dropped_fields,
                 "conflict_summary": conflict_summary,
