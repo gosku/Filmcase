@@ -1251,7 +1251,7 @@ class EditRecipe(generic.FormView):  # type: ignore[type-arg]
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
         context: dict[str, object] = super().get_context_data(**kwargs)
-        context["recipe"] = self.recipe
+        context["recipe"] = recipe_queries.recipe_data_from_model(recipe=self.recipe)
         context["is_settings_editable"] = recipe_queries.recipe_is_editable(recipe_id=self.recipe.pk)
         context["monochromatic_film_sims_json"] = json.dumps(
             sorted(recipe_constants.MONOCHROMATIC_FILM_SIMULATIONS)
@@ -1365,7 +1365,6 @@ class CreateRecipeVersion(generic.FormView):  # type: ignore[type-arg]
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
         context: dict[str, object] = super().get_context_data(**kwargs)
-        context["recipe"] = self.recipe
         context["monochromatic_film_sims_json"] = json.dumps(
             sorted(recipe_constants.MONOCHROMATIC_FILM_SIMULATIONS)
         )
