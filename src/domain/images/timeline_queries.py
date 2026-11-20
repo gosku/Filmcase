@@ -25,7 +25,9 @@ from django.db import models as db_models
 from django.db.models.functions import TruncMonth
 
 from src.data import models
+from src.domain.images import dataclasses as image_dataclasses
 from src.domain.images import filter_queries
+from src.domain.images import queries as image_queries
 
 
 class Direction(Enum):
@@ -63,7 +65,7 @@ class TimelineDistribution:
 
 @attrs.frozen
 class ImagePage:
-    images: tuple[models.Image, ...]
+    images: tuple[image_dataclasses.ImageData, ...]
     newer_cursor: str | None
     older_cursor: str | None
     has_newer: bool
@@ -258,7 +260,7 @@ def _page_from_rows(
         has_newer = has_more
         has_older = True
     return ImagePage(
-        images=tuple(rows),
+        images=tuple(image_queries.image_data_from_model(row, include_exif=False) for row in rows),
         newer_cursor=newer_cursor,
         older_cursor=older_cursor,
         has_newer=has_newer,
