@@ -502,9 +502,95 @@ def get_image_paths_under_folder(*, folder_path: str) -> frozenset[str]:
     )
 
 
+def _image_recipe_data(recipe: models.FujifilmRecipe) -> image_dataclasses.ImageRecipeData:
+    return image_dataclasses.ImageRecipeData(
+        name=recipe.name,
+        film_simulation=recipe.film_simulation,
+        dynamic_range=recipe.dynamic_range,
+        d_range_priority=recipe.d_range_priority,
+        grain_roughness=recipe.grain_roughness,
+        grain_size=recipe.grain_size,
+        color_chrome_effect=recipe.color_chrome_effect,
+        color_chrome_fx_blue=recipe.color_chrome_fx_blue,
+        white_balance=recipe.white_balance,
+        white_balance_red=recipe.white_balance_red,
+        white_balance_blue=recipe.white_balance_blue,
+        highlight=recipe.highlight,
+        shadow=recipe.shadow,
+        color=recipe.color,
+        sharpness=recipe.sharpness,
+        high_iso_nr=recipe.high_iso_nr,
+        clarity=recipe.clarity,
+        monochromatic_color_warm_cool=recipe.monochromatic_color_warm_cool,
+        monochromatic_color_magenta_green=recipe.monochromatic_color_magenta_green,
+    )
+
+
+def _image_embedded_exif_data(exif: models.FujifilmExif) -> image_dataclasses.ImageEmbeddedExifData:
+    return image_dataclasses.ImageEmbeddedExifData(
+        af_area_mode=exif.af_area_mode,
+        af_mode=exif.af_mode,
+        blur_warning=exif.blur_warning,
+        faces_detected=exif.faces_detected,
+        flicker_reduction=exif.flicker_reduction,
+        focus_warning=exif.focus_warning,
+        fuji_model=exif.fuji_model,
+        image_generation=exif.image_generation,
+        internal_serial_number=exif.internal_serial_number,
+        max_focal_length=exif.max_focal_length,
+        min_focal_length=exif.min_focal_length,
+        scene_recognition=exif.scene_recognition,
+    )
+
+
+def image_data_from_model(image: models.Image, *, include_exif: bool) -> image_dataclasses.ImageData:
+    """
+    Serialise an Image into an ImageData value object for templates.
+
+    The caller must have loaded ``fujifilm_recipe`` (and, when *include_exif* is
+    true, ``fujifilm_exif``) with ``select_related`` so this does not run a
+    query per image. *include_exif* is false for the gallery grid, which never
+    renders EXIF, so that page does not join a table it does not use.
+    """
+    return image_dataclasses.ImageData(
+        id=image.pk,
+        rating=image.rating,
+        filename=image.filename,
+        filepath=image.filepath,
+        taken_at=image.taken_at,
+        camera_make=image.camera_make,
+        camera_model=image.camera_model,
+        iso=image.iso,
+        aperture=image.aperture,
+        shutter_speed=image.shutter_speed,
+        focal_length=image.focal_length,
+        exposure_compensation=image.exposure_compensation,
+        quality=image.quality,
+        flash_mode=image.flash_mode,
+        flash_exposure_comp=image.flash_exposure_comp,
+        focus_mode=image.focus_mode,
+        shutter_type=image.shutter_type,
+        lens_modulation_optimizer=image.lens_modulation_optimizer,
+        picture_mode=image.picture_mode,
+        drive_mode=image.drive_mode,
+        image_stabilization=image.image_stabilization,
+        fujifilm_recipe_id=image.fujifilm_recipe_id,
+        fujifilm_recipe=(
+            _image_recipe_data(image.fujifilm_recipe) if image.fujifilm_recipe is not None else None
+        ),
+        # ``include_exif`` is checked first so the gallery grid, which passes it
+        # false, never touches the unselected ``fujifilm_exif`` relation.
+        fujifilm_exif=(
+            _image_embedded_exif_data(image.fujifilm_exif)
+            if include_exif and image.fujifilm_exif is not None
+            else None
+        ),
+    )
+
+
 @attrs.frozen
 class ImageDetailContext:
-    image: models.Image
+    image: image_dataclasses.ImageData
     prev_id: int | None
     next_id: int | None
     # The neighbours two steps away, used only to warm the cache so a quick run
@@ -550,7 +636,7 @@ def get_image_detail(
     recipe = image.fujifilm_recipe
 
     return ImageDetailContext(
-        image=image,
+        image=image_data_from_model(image, include_exif=True),
         prev_id=ids[idx - 1] if idx > 0 else None,
         next_id=ids[idx + 1] if idx < len(ids) - 1 else None,
         prev2_id=ids[idx - 2] if idx > 1 else None,

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from datetime import datetime
+from decimal import Decimal
+
 import attrs
 
 from src.data import sensors as sensors_module
@@ -152,3 +155,96 @@ class ImageExifData:
     face_element_selected: str = ""
     face_element_types: str = ""
     face_positions: str = ""
+
+
+@attrs.frozen
+class ImageRecipeData:
+    """
+    A photo's embedded camera recipe, serialised for the gallery and image
+    detail templates.
+
+    Mirrors the ``FujifilmRecipe`` model fields those templates read, so the
+    view never hands the ORM instance to a template. Unlike
+    ``FujifilmRecipeData`` (the decode target) it carries no validators and the
+    graded fields keep the model's ``Decimal | None`` type for display.
+    """
+
+    name: str
+    film_simulation: str
+    dynamic_range: str
+    d_range_priority: str
+    grain_roughness: str
+    grain_size: str
+    color_chrome_effect: str
+    color_chrome_fx_blue: str
+    white_balance: str
+    white_balance_red: int
+    white_balance_blue: int
+    highlight: Decimal | None
+    shadow: Decimal | None
+    color: Decimal | None
+    sharpness: Decimal | None
+    high_iso_nr: Decimal | None
+    clarity: Decimal | None
+    monochromatic_color_warm_cool: Decimal | None
+    monochromatic_color_magenta_green: Decimal | None
+
+
+@attrs.frozen
+class ImageEmbeddedExifData:
+    """
+    The subset of a photo's stored EXIF the image detail panel displays.
+
+    Mirrors the ``FujifilmExif`` model fields the detail template reads. A
+    projection for display, separate from ``ImageExifData``, which is the
+    exiftool-read object the recipe decode consumes.
+    """
+
+    af_area_mode: str
+    af_mode: str
+    blur_warning: str
+    faces_detected: str
+    flicker_reduction: str
+    focus_warning: str
+    fuji_model: str
+    image_generation: str
+    internal_serial_number: str
+    max_focal_length: str
+    min_focal_length: str
+    scene_recognition: str
+
+
+@attrs.frozen
+class ImageData:
+    """
+    A gallery image serialised for templates, so no ORM instance reaches HTML.
+
+    ``fujifilm_exif`` is populated only where the template needs it (the image
+    detail panel); the gallery grid leaves it ``None`` so the page does not load
+    EXIF it never renders.
+    """
+
+    id: int
+    rating: int
+    filename: str
+    filepath: str
+    taken_at: datetime | None
+    camera_make: str
+    camera_model: str
+    iso: str
+    aperture: str
+    shutter_speed: str
+    focal_length: str
+    exposure_compensation: str
+    quality: str
+    flash_mode: str
+    flash_exposure_comp: str
+    focus_mode: str
+    shutter_type: str
+    lens_modulation_optimizer: str
+    picture_mode: str
+    drive_mode: str
+    image_stabilization: str
+    fujifilm_recipe_id: int | None
+    fujifilm_recipe: ImageRecipeData | None
+    fujifilm_exif: ImageEmbeddedExifData | None
