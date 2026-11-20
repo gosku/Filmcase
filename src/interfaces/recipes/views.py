@@ -177,7 +177,7 @@ class MoveRecipeToVersionLine(generic.View):
 
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
         return shortcuts.render(request, "recipes/partials/move_version_line_modal.html", {
-            "recipe": self.recipe,
+            "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
         })
 
     def post(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
