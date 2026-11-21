@@ -101,6 +101,20 @@ def decode_cursor(*, raw: str) -> Cursor:
         raise InvalidCursor(raw=raw)
 
 
+def exclusive_month_end(*, year_month: str, tz: tzinfo) -> datetime:
+    """
+    Turn a ``YYYY-MM`` jump target into the exclusive upper bound for the seek:
+    the first moment of the month *after* the one requested, in *tz*.
+
+    :raises ValueError: if *year_month* is not ``YYYY-MM``.
+    """
+    year_str, month_str = year_month.split("-")
+    year, month = int(year_str), int(month_str)
+    if not 1 <= month <= 12:
+        raise ValueError(year_month)
+    return datetime(year + 1, 1, 1, tzinfo=tz) if month == 12 else datetime(year, month + 1, 1, tzinfo=tz)
+
+
 def get_timeline_distribution(
     *,
     active_filters: Mapping[str, Sequence[str]],
