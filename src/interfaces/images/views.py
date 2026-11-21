@@ -1,4 +1,3 @@
-import mimetypes
 from datetime import datetime, tzinfo
 from pathlib import Path
 
@@ -260,8 +259,9 @@ class ImageFile(generic.View):
         self.image = shortcuts.get_object_or_404(models.Image, pk=kwargs["image_id"])
 
     def get(self, request: http.HttpRequest, image_id: int) -> http.HttpResponseBase:
-        path = Path(self.image.filepath)
-        if not path.is_file():
+        try:
+            servable = image_queries.resolve_image_file(image=self.image)
+        except image_queries.ImageFileNotFound:
             raise http.Http404
         width_param = request.GET.get("width")
         if width_param:
@@ -269,9 +269,8 @@ class ImageFile(generic.View):
                 width = int(width_param)
             except ValueError:
                 raise http.Http404
-            return _resized_image_response(path, width)
-        content_type, _ = mimetypes.guess_type(self.image.filepath)
-        return http.FileResponse(path.open("rb"), content_type=content_type or "image/jpeg")
+            return _resized_image_response(servable.path, width)
+        return http.FileResponse(servable.path.open("rb"), content_type=servable.content_type)
 
 
 class SetImageRating(generic.View):

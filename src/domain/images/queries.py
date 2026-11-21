@@ -1,6 +1,7 @@
 import attrs
 import enum
 import hashlib
+import mimetypes
 import os
 import re
 from collections.abc import Mapping, Sequence
@@ -709,6 +710,32 @@ def get_images_by_ids(*, image_ids: Sequence[int]) -> list[models.Image]:
     can tell which were found by length or membership.
     """
     return list(models.Image.objects.filter(pk__in=image_ids).order_by("id"))
+
+
+@attrs.frozen
+class ImageFileNotFound(Exception):
+    """Raised when an image's file is missing from disk."""
+
+    image_id: int
+
+
+@attrs.frozen
+class ServableImageFile:
+    path: Path
+    content_type: str
+
+
+def resolve_image_file(*, image: models.Image) -> ServableImageFile:
+    """
+    Return the on-disk path and content type for serving an image's file.
+
+    :raises ImageFileNotFound: If the image's file is missing from disk.
+    """
+    path = Path(image.filepath)
+    if not path.is_file():
+        raise ImageFileNotFound(image_id=image.pk)
+    content_type, _ = mimetypes.guess_type(image.filepath)
+    return ServableImageFile(path=path, content_type=content_type or "image/jpeg")
 
 
 class Duration(str, enum.Enum):
