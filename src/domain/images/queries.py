@@ -688,6 +688,19 @@ def get_images_for_recipe(*, recipe_id: int) -> list[int]:
     )
 
 
+def get_recipe_cover_candidate_ids(*, recipe_id: int, limit: int) -> list[int]:
+    """
+    Return up to *limit* image ids for a recipe's card-background picker, the
+    highest-rated and most-recent first, with a stable tiebreak on id.
+    """
+    return list(
+        models.Image.objects
+        .filter(fujifilm_recipe_id=recipe_id)
+        .order_by("-rating", "-taken_at", "id")
+        .values_list("id", flat=True)[:limit]
+    )
+
+
 def get_images_by_ids(*, image_ids: Sequence[int]) -> list[models.Image]:
     """
     Return the Image rows for *image_ids* that exist, ordered by id.

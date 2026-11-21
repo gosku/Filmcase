@@ -974,9 +974,8 @@ class _RecipeCardModalContext:
 class _ImageThumbnailContext:
     pk: int
 
-    @classmethod
-    def from_model(cls, image: models.Image) -> "_ImageThumbnailContext":
-        return cls(pk=image.pk)
+
+_RECIPE_CARD_MODAL_IMAGE_LIMIT = 12
 
 
 @_attrs.frozen
@@ -1003,15 +1002,15 @@ class RecipeCardModal(generic.View):
         self.recipe = shortcuts.get_object_or_404(models.FujifilmRecipe, pk=kwargs["recipe_id"])
 
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
-        images = models.Image.objects.filter(
-            fujifilm_recipe=self.recipe,
-        ).order_by("-rating", "-taken_at")[:12]
+        image_ids = image_queries.get_recipe_cover_candidate_ids(
+            recipe_id=self.recipe.pk, limit=_RECIPE_CARD_MODAL_IMAGE_LIMIT
+        )
         return shortcuts.render(
             request,
             "recipes/partials/recipe_card_modal.html",
             {
                 "recipe": _RecipeCardModalContext.from_model(self.recipe),
-                "images": [_ImageThumbnailContext.from_model(img) for img in images],
+                "images": [_ImageThumbnailContext(pk=image_id) for image_id in image_ids],
             },
         )
 
