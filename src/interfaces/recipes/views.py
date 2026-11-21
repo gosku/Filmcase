@@ -1051,11 +1051,9 @@ class RecipeCardPreview(generic.View):
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
         image_id_raw = request.GET.get("image_id")
         image_id = int(image_id_raw) if image_id_raw else None
-        # Cheap existence checks so a bad recipe/image shows a friendly message
-        # instead of a broken image; the expensive render happens in the file view.
-        recipe_missing = not models.FujifilmRecipe.objects.filter(pk=recipe_id).exists()
-        image_missing = image_id is not None and not models.Image.objects.filter(pk=image_id).exists()
-        if recipe_missing or image_missing:
+        # A friendly message for a bad recipe/image rather than a broken image;
+        # the expensive render happens in the file view.
+        if not recipe_queries.recipe_card_preview_is_renderable(recipe_id=recipe_id, image_id=image_id):
             return shortcuts.render(
                 request,
                 "recipes/partials/recipe_card_result.html",

@@ -665,6 +665,21 @@ def _parse_white_balance_for_form(white_balance: str) -> tuple[str, int | None]:
     return white_balance, None
 
 
+def recipe_card_preview_is_renderable(*, recipe_id: int, image_id: int | None) -> bool:
+    """
+    Return whether a recipe card preview can be generated: the recipe exists and,
+    when a background image is chosen, that image exists too.
+
+    A cheap existence check so the picker can show a friendly message rather than
+    a broken image; the card itself is composed when the browser loads the file.
+    """
+    if not models.FujifilmRecipe.objects.filter(pk=recipe_id).exists():
+        return False
+    if image_id is not None and not models.Image.objects.filter(pk=image_id).exists():
+        return False
+    return True
+
+
 def _version_line_recipe_ids(*, recipe_id: int) -> frozenset[int]:
     """
     Return the ids of every recipe sharing *recipe_id*'s version line, or an empty
