@@ -1217,33 +1217,12 @@ class EditRecipe(generic.FormView):  # type: ignore[type-arg]
 
     def get_form_kwargs(self) -> dict[str, object]:
         kwargs = super().get_form_kwargs()
-        if self.request.method == "POST" and not recipe_queries.recipe_is_editable(recipe_id=self.recipe.pk):
+        # When the recipe's settings are locked (it has images), its disabled
+        # inputs are not posted, so backfill the stored values to keep the
+        # submission valid. The query returns nothing when the recipe is editable.
+        if self.request.method == "POST":
             data = kwargs["data"].copy()
-            r = self.recipe
-            wb_value, kelvin = _parse_white_balance_for_form(r.white_balance)
-            settings_defaults: dict[str, str] = {
-                "film_simulation": r.film_simulation,
-                "dynamic_range": r.dynamic_range or "",
-                "d_range_priority": r.d_range_priority,
-                "grain_roughness": r.grain_roughness,
-                "grain_size": r.grain_size or "",
-                "color_chrome_effect": r.color_chrome_effect,
-                "color_chrome_fx_blue": r.color_chrome_fx_blue,
-                "white_balance": wb_value,
-                "white_balance_red": str(r.white_balance_red),
-                "white_balance_blue": str(r.white_balance_blue),
-                **({"highlight": str(r.highlight)} if r.highlight is not None else {}),
-                **({"shadow": str(r.shadow)} if r.shadow is not None else {}),
-                **({"color": str(r.color)} if r.color is not None else {}),
-                **({"monochromatic_color_warm_cool": str(r.monochromatic_color_warm_cool)} if r.monochromatic_color_warm_cool is not None else {}),
-                **({"monochromatic_color_magenta_green": str(r.monochromatic_color_magenta_green)} if r.monochromatic_color_magenta_green is not None else {}),
-                "sharpness": str(r.sharpness) if r.sharpness is not None else "0",
-                "high_iso_nr": str(r.high_iso_nr) if r.high_iso_nr is not None else "0",
-                "clarity": str(r.clarity) if r.clarity is not None else "0",
-            }
-            if kelvin is not None:
-                settings_defaults["kelvin_temperature"] = str(kelvin)
-            for key, value in settings_defaults.items():
+            for key, value in recipe_queries.locked_recipe_settings_form_defaults(recipe=self.recipe).items():
                 if key not in data:
                     data[key] = value
             kwargs["data"] = data

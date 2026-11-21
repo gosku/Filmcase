@@ -617,6 +617,54 @@ def recipe_is_editable(*, recipe_id: int) -> bool:
     return not models.Image.objects.filter(fujifilm_recipe_id=recipe_id).exists()
 
 
+def locked_recipe_settings_form_defaults(*, recipe: models.FujifilmRecipe) -> dict[str, str]:
+    """
+    Return the stored settings of a recipe whose settings are locked, keyed by
+    edit-form field name, or an empty dict when the recipe is still editable.
+
+    A recipe with associated images keeps only its name and description editable;
+    its settings must not change. The edit form disables those inputs, so a POST
+    omits them. These defaults are backfilled into such a POST so the submitted
+    settings still match the stored recipe and form validation passes.
+    """
+    if recipe_is_editable(recipe_id=recipe.pk):
+        return {}
+    wb_value, kelvin = _parse_white_balance_for_form(white_balance=recipe.white_balance)
+    defaults: dict[str, str] = {
+        "film_simulation": recipe.film_simulation,
+        "dynamic_range": recipe.dynamic_range or "",
+        "d_range_priority": recipe.d_range_priority,
+        "grain_roughness": recipe.grain_roughness,
+        "grain_size": recipe.grain_size or "",
+        "color_chrome_effect": recipe.color_chrome_effect,
+        "color_chrome_fx_blue": recipe.color_chrome_fx_blue,
+        "white_balance": wb_value,
+        "white_balance_red": str(recipe.white_balance_red),
+        "white_balance_blue": str(recipe.white_balance_blue),
+        **({"highlight": str(recipe.highlight)} if recipe.highlight is not None else {}),
+        **({"shadow": str(recipe.shadow)} if recipe.shadow is not None else {}),
+        **({"color": str(recipe.color)} if recipe.color is not None else {}),
+        **({"monochromatic_color_warm_cool": str(recipe.monochromatic_color_warm_cool)} if recipe.monochromatic_color_warm_cool is not None else {}),
+        **({"monochromatic_color_magenta_green": str(recipe.monochromatic_color_magenta_green)} if recipe.monochromatic_color_magenta_green is not None else {}),
+        "sharpness": str(recipe.sharpness) if recipe.sharpness is not None else "0",
+        "high_iso_nr": str(recipe.high_iso_nr) if recipe.high_iso_nr is not None else "0",
+        "clarity": str(recipe.clarity) if recipe.clarity is not None else "0",
+    }
+    if kelvin is not None:
+        defaults["kelvin_temperature"] = str(kelvin)
+    return defaults
+
+
+def _parse_white_balance_for_form(white_balance: str) -> tuple[str, int | None]:
+    """Split a stored white balance into the form's (mode, Kelvin) pair."""
+    if white_balance.endswith("K"):
+        try:
+            return "Kelvin", int(white_balance[:-1])
+        except ValueError:
+            pass
+    return white_balance, None
+
+
 def _version_line_recipe_ids(*, recipe_id: int) -> frozenset[int]:
     """
     Return the ids of every recipe sharing *recipe_id*'s version line, or an empty
