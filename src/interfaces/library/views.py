@@ -8,6 +8,7 @@ from src.application.usecases.library import add_library_folder as add_library_f
 from src.application.usecases.library import browse_filesystem as browse_filesystem_uc
 from src.application.usecases.library import dataclasses as library_dataclasses
 from src.application.usecases.library import get_folder_removal_preview as get_folder_removal_preview_uc
+from src.application.usecases.library import get_sync_status as get_sync_status_uc
 from src.application.usecases.library import retry_ignored_images as retry_ignored_images_uc
 from src.application.usecases.library import sync_library_folder as sync_library_folder_uc
 from src.application.usecases.library import trigger_folder_removal as trigger_folder_removal_uc
@@ -46,37 +47,6 @@ def _render_library_list(request: http.HttpRequest, *, error: str | None = None)
     if error is not None:
         context["error"] = error
     return shortcuts.render(request, "library/library.html", context)
-
-
-def _sync_status(run: models.SyncRun) -> library_dataclasses.SyncRunData:
-    total = run.total
-    is_removing = run.state == models.SyncRun.STATE_REMOVING
-    # A removal counts its progress in images removed; every other phase counts
-    # images that reached a terminal import outcome.
-    handled = run.removed if is_removing else run.processed + run.skipped + run.errors
-    percent = int(handled / total * 100) if total else 0
-    return library_dataclasses.SyncRunData(
-        folder_id=run.folder_id,
-        total=total,
-        processed=run.processed,
-        skipped=run.skipped,
-        errors=run.errors,
-        handled=handled,
-        percent=percent,
-        removed=run.removed,
-        missing_found=run.missing_found,
-        uncovered_found=run.uncovered_found,
-        is_active=run.state in models.SyncRun.ACTIVE_STATES,
-        is_scanning=run.state == models.SyncRun.STATE_SCANNING,
-        is_processing=run.state == models.SyncRun.STATE_PROCESSING,
-        is_pruning=run.state == models.SyncRun.STATE_PRUNING,
-        is_removing=is_removing,
-        is_completed=run.state == models.SyncRun.STATE_COMPLETED,
-        is_failed=run.state == models.SyncRun.STATE_FAILED,
-        is_interrupted=run.state == models.SyncRun.STATE_INTERRUPTED,
-        folder_is_missing=run.failure_reason == models.SyncRun.FAILED_FOLDER_MISSING,
-        prune_skipped_by_guard=run.prune_skipped == models.SyncRun.SKIPPED_GUARD,
-    )
 
 
 class LibraryFolderList(generic.View):
@@ -207,16 +177,13 @@ class LibraryFolderSyncStatus(generic.View):
 
     def get(self, request: http.HttpRequest, folder_id: int) -> http.HttpResponse:
         try:
-            domain_queries.get_library_folder(folder_id=folder_id)
-        except domain_queries.LibraryFolderNotFound:
+            status = get_sync_status_uc.get_sync_status(folder_id=folder_id)
+        except get_sync_status_uc.LibraryFolderNotFound:
             # The folder was removed (a removal run just finalised), so the row it
             # was polling should disappear rather than fall back to "Not synced".
             return shortcuts.render(request, "library/partials/folder_row_removed.html", {
                 "folder_id": folder_id,
             })
-
-        run = domain_queries.get_latest_sync_run(folder_id=folder_id)
-        status = _sync_status(run) if run is not None else None
         return shortcuts.render(request, "library/partials/sync_status.html", {
             "status": status,
             "folder_id": folder_id,
