@@ -533,6 +533,107 @@ def get_path_deltas(*, path_ids: list[int]) -> PathDeltaResult:
 
 
 @attrs.frozen
+class PanelRecipeData:
+    """One recipe as the graph comparison panel shows it."""
+
+    id: int
+    label: str
+    meta: str = ""
+
+
+@attrs.frozen
+class SimilarityHeadlineData:
+    """The similarity headline above the comparison panel's field diff."""
+
+    similarity_pct: int
+    closeness_label: str
+    identity_pct: int
+    extras_pct: int
+
+
+@attrs.frozen
+class ComparisonPanelData:
+    """
+    The graph comparison panel in one of its two states: a reference recipe on
+    its own, or a reference compared against a selected recipe.
+    """
+
+    reference: PanelRecipeData
+    compared: PanelRecipeData | None
+    properties: RecipePropertyView
+    # Set only when a recipe is being compared.
+    similarity: SimilarityHeadlineData | None
+    path_nodes: tuple[PathNodeDelta, ...]
+
+
+def build_comparison_panel(*, path_ids: Sequence[int]) -> ComparisonPanelData | None:
+    """
+    Build the graph comparison panel for an ordered path of recipe ids.
+
+    *path_ids* runs reference -> selected recipe. One id (or a path resolving to
+    a single recipe) renders the reference on its own; two or more compare the
+    first against the last, with the similarity headline and, for a path longer
+    than one hop, the per-node breakdown.
+
+    Returns None when no id resolves to a recipe, so the caller can 404.
+    """
+    recipes_by_id = {
+        r.pk: r for r in models.FujifilmRecipe.objects.filter(pk__in=path_ids)
+    }
+    ordered = [recipes_by_id[i] for i in path_ids if i in recipes_by_id]
+    if not ordered:
+        return None
+
+    reference = ordered[0]
+    compared = ordered[-1] if len(ordered) > 1 else None
+    if compared is None:
+        image_counts = get_image_counts(recipe_pks=[reference.pk])
+        return ComparisonPanelData(
+            reference=_panel_recipe(reference, image_count=image_counts.get(reference.pk, 0)),
+            compared=None,
+            properties=get_recipe_properties(recipe=reference),
+            similarity=None,
+            path_nodes=(),
+        )
+
+    path_nodes = get_path_deltas(path_ids=[r.pk for r in ordered]).path_nodes
+    return ComparisonPanelData(
+        reference=_panel_recipe(reference),
+        compared=_panel_recipe(compared),
+        properties=get_recipe_property_comparison(reference=reference, compared=compared),
+        similarity=_similarity_headline(reference=reference, compared=compared),
+        # A single hop needs no breakdown: the property list already shows every
+        # change between the two recipes.
+        path_nodes=path_nodes if len(path_nodes) > 2 else (),
+    )
+
+
+def _panel_recipe(recipe: models.FujifilmRecipe, *, image_count: int | None = None) -> PanelRecipeData:
+    meta = ""
+    if image_count is not None:
+        plural = "" if image_count == 1 else "s"
+        meta = f"{recipe.film_simulation} · {image_count:,} image{plural}"
+    return PanelRecipeData(id=recipe.pk, label=recipe.name or f"#{recipe.pk}", meta=meta)
+
+
+def _similarity_headline(
+    *, reference: models.FujifilmRecipe, compared: models.FujifilmRecipe,
+) -> SimilarityHeadlineData:
+    breakdown = recipe_similarity.compute_similarity_breakdown(
+        a=reference,
+        b=compared,
+        identity_weight=settings_queries.get_recipe_similarity_identity_weight(),
+        extras_weight=settings_queries.get_recipe_similarity_extras_weight(),
+    )
+    return SimilarityHeadlineData(
+        similarity_pct=round(breakdown.similarity * 100),
+        closeness_label=recipe_similarity.closeness_label(breakdown.similarity),
+        identity_pct=round(breakdown.identity_score * 100),
+        extras_pct=round(breakdown.extras_score * 100),
+    )
+
+
+@attrs.frozen
 class RecipeData:
     id: int
     name: str

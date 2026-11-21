@@ -36,7 +36,6 @@ from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import graph as recipe_graph
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes import queries as recipe_queries
-from src.domain.recipes import similarity as recipe_similarity
 from src.domain.settings import queries as settings_queries
 from src.domain.recipes.cards.designs import aperture as aperture_design
 from src.domain.recipes.cards.designs import base as card_designs
@@ -421,21 +420,17 @@ class RecipesGraph(generic.View):
         )
         root_id = result.graph_data.root_id
         cyto_elements = _cyto_elements(graph_data=result.graph_data)
-        root_label = ""
-        if root_id is not None:
-            root_node = next((n for n in result.graph_data.nodes if n.id == root_id), None)
-            root_label = root_node.label if root_node else ""
 
         # The sidebar and the panel are rendered from the same templates the
         # page uses, so the markup has one source whether it arrives on load or
         # after the film simulation or named filter changes.
+        root_label = ""
         panel_html = ""
         if root_id is not None:
-            panel_html = render_comparison_panel(
-                request=request,
-                reference=models.FujifilmRecipe.objects.get(pk=root_id),
-                compared=None,
-            )
+            panel = recipe_queries.build_comparison_panel(path_ids=[root_id])
+            if panel is not None:
+                root_label = panel.reference.label
+                panel_html = _render_comparison_panel(request=request, panel=panel)
         sidebar_html = _render_graph_sidebar(
             request=request,
             rows=GraphRecipeRow.from_nodes(result.recipes_by_similarity, root_id),
@@ -483,9 +478,8 @@ class RecipeGraph(generic.View):
             named_only=_named_only(request),
         )
         cyto_elements = _cyto_elements(graph_data=result.graph_data)
-        panel_html = render_comparison_panel(
-            request=request, reference=self.recipe, compared=None,
-        )
+        panel = recipe_queries.build_comparison_panel(path_ids=[self.recipe.pk])
+        panel_html = _render_comparison_panel(request=request, panel=panel) if panel is not None else ""
         sidebar_html = _render_graph_sidebar(
             request=request,
             rows=GraphRecipeRow.from_nodes(
@@ -809,95 +803,20 @@ class ImportRecipesFromUploadedQrCards(generic.View):
         )
 
 
-@_attrs.frozen
-class PanelRecipe:
-    """
-    The bare recipe details the comparison panel renders.
-    """
-
-    id: int
-    label: str
-    meta: str = ""
-
-
-def _panel_recipe(recipe: models.FujifilmRecipe, *, image_count: int | None = None) -> PanelRecipe:
-    meta = ""
-    if image_count is not None:
-        plural = "" if image_count == 1 else "s"
-        meta = f"{recipe.film_simulation} · {image_count:,} image{plural}"
-    return PanelRecipe(id=recipe.pk, label=recipe.name or f"#{recipe.pk}", meta=meta)
-
-
-@_attrs.frozen
-class SimilarityHeadline:
-    """
-    The similarity headline the comparison panel shows above the field diff.
-    """
-
-    similarity_pct: int
-    closeness_label: str
-    identity_pct: int
-    extras_pct: int
-
-
-def _similarity_headline(
-    *, reference: models.FujifilmRecipe, compared: models.FujifilmRecipe,
-) -> SimilarityHeadline:
-    breakdown = recipe_similarity.compute_similarity_breakdown(
-        a=reference,
-        b=compared,
-        identity_weight=settings_queries.get_recipe_similarity_identity_weight(),
-        extras_weight=settings_queries.get_recipe_similarity_extras_weight(),
-    )
-    return SimilarityHeadline(
-        similarity_pct=round(breakdown.similarity * 100),
-        closeness_label=recipe_similarity.closeness_label(breakdown.similarity),
-        identity_pct=round(breakdown.identity_score * 100),
-        extras_pct=round(breakdown.extras_score * 100),
-    )
-
-
-def render_comparison_panel(
-    *,
-    request: http.HttpRequest,
-    reference: models.FujifilmRecipe,
-    compared: models.FujifilmRecipe | None,
-    path_ids: list[int] | None = None,
+def _render_comparison_panel(
+    *, request: http.HttpRequest, panel: recipe_queries.ComparisonPanelData,
 ) -> str:
-    """
-    Render the graph's right-hand panel as an HTML fragment.
-
-    With *compared* unset this is the reference recipe on its own; with it set,
-    the two are compared property by property and *path_ids* drives the delta
-    breakdown along the route between them.
-    """
-    if compared is None:
-        properties = recipe_queries.get_recipe_properties(recipe=reference)
-        image_counts = recipe_queries.get_image_counts(recipe_pks=[reference.pk])
-        context: dict[str, object] = {
-            "reference": _panel_recipe(reference, image_count=image_counts.get(reference.pk, 0)),
-            "compared": None,
-            "properties": properties,
-        }
-    else:
-        properties = recipe_queries.get_recipe_property_comparison(
-            reference=reference, compared=compared,
-        )
-        path_nodes: tuple[recipe_queries.PathNodeDelta, ...] = ()
-        if path_ids:
-            path_nodes = recipe_queries.get_path_deltas(path_ids=path_ids).path_nodes
-        context = {
-            "reference": _panel_recipe(reference),
-            "compared": _panel_recipe(compared),
-            "properties": properties,
-            "similarity": _similarity_headline(reference=reference, compared=compared),
-            # A single hop needs no breakdown: the property list above already
-            # says everything that changed.
-            "path_nodes": path_nodes if len(path_nodes) > 2 else (),
-        }
-
+    """Render the graph's right-hand panel value object as an HTML fragment."""
     return loader.render_to_string(
-        "recipes/partials/graph_comparison_panel.html", context, request=request,
+        "recipes/partials/graph_comparison_panel.html",
+        {
+            "reference": panel.reference,
+            "compared": panel.compared,
+            "properties": panel.properties,
+            "similarity": panel.similarity,
+            "path_nodes": panel.path_nodes,
+        },
+        request=request,
     )
 
 
@@ -918,21 +837,10 @@ class RecipeComparisonPanel(generic.View):
         if not path_ids:
             return http.HttpResponseBadRequest("ids parameter is required")
 
-        recipes_by_id = {
-            r.pk: r for r in models.FujifilmRecipe.objects.filter(pk__in=path_ids)
-        }
-        ordered = [recipes_by_id[i] for i in path_ids if i in recipes_by_id]
-        if not ordered:
+        panel = recipe_queries.build_comparison_panel(path_ids=path_ids)
+        if panel is None:
             raise http.Http404("no recipes matched the given ids")
-
-        reference = ordered[0]
-        compared = ordered[-1] if len(ordered) > 1 else None
-        return http.HttpResponse(render_comparison_panel(
-            request=request,
-            reference=reference,
-            compared=compared,
-            path_ids=[r.pk for r in ordered],
-        ))
+        return http.HttpResponse(_render_comparison_panel(request=request, panel=panel))
 
 
 _CARD_DESIGN_NAMES: tuple[str, ...] = ("classic", "aperture", "contact_sheet")
