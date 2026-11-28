@@ -3,7 +3,14 @@ from unittest.mock import patch
 
 import pytest
 
-from src.domain.images.queries import _normalize_wb_fine_tune, read_image_exif
+from src.domain.images import custom_wb
+from src.domain.images import dataclasses as image_dataclasses
+from src.domain.images import recipe_values
+from src.domain.images.queries import (
+    _normalize_wb_fine_tune,
+    read_image_exif,
+    white_balance_values_from_exif,
+)
 
 SAMPLE_EXIFTOOL_OUTPUT = """\
 [ExifTool]      ExifTool Version Number         : 12.76
@@ -20,6 +27,9 @@ SAMPLE_EXIFTOOL_OUTPUT = """\
 [FujiFilm]      White Balance                   : Kelvin
 [FujiFilm]      White Balance Fine Tune         : Red +60, Blue -100
 [FujiFilm]      Color Temperature               : 6050
+[FujiFilm]      WB Red                          : 713
+[FujiFilm]      WB Green                        : 302
+[FujiFilm]      WB Blue                         : 353
 [FujiFilm]      Highlight Tone                  : 0 (normal)
 [FujiFilm]      Shadow Tone                     : +1 (medium hard)
 [FujiFilm]      Saturation                      : +4 (highest)
@@ -126,6 +136,9 @@ class TestReadImageExif:
         assert metadata.white_balance == "Kelvin"
         assert metadata.white_balance_fine_tune == "Red +3, Blue -5"
         assert metadata.color_temperature == "6050"
+        assert metadata.measured_wb_red == "713"
+        assert metadata.measured_wb_green == "302"
+        assert metadata.measured_wb_blue == "353"
         assert metadata.highlight_tone == "0 (normal)"
         assert metadata.shadow_tone == "+1 (medium hard)"
         assert metadata.color == "+4 (highest)"
@@ -264,3 +277,65 @@ class TestNormalizeWbFineTune:
 
     def test_handles_negative_red(self):
         assert _normalize_wb_fine_tune(raw="Red -40, Blue +60") == "Red -2, Blue +3"
+
+
+def _single_point_conversion() -> custom_wb.CustomWbConversion:
+    # One locus point at 5000K; the neutral shift step is all these no-shift
+    # conversions need.
+    return custom_wb.CustomWbConversion(
+        kelvin_locus=(
+            custom_wb.LocusPoint(
+                kelvin=5000, white_point=custom_wb.WhitePoint(r_over_g=1.8, b_over_g=1.6)
+            ),
+        ),
+        red_shift_table={0: 1.0},
+        blue_shift_table={0: 1.0},
+        ratio_floor=0.0,
+    )
+
+
+class TestWhiteBalanceValuesFromExif:
+    def test_known_mode_passes_through_with_the_fine_tune_shift(self) -> None:
+        exif = image_dataclasses.ImageExifData(
+            white_balance="Daylight", white_balance_fine_tune="Red +2, Blue -3"
+        )
+
+        assert white_balance_values_from_exif(exif=exif, sensor="X-Trans V") == ("Daylight", 2, -3)
+
+    def test_kelvin_mode_uses_the_colour_temperature(self) -> None:
+        exif = image_dataclasses.ImageExifData(white_balance="Kelvin", color_temperature="5500")
+
+        assert white_balance_values_from_exif(exif=exif, sensor="X-Trans V") == ("5500K", 0, 0)
+
+    def test_custom_mode_without_a_conversion_raises(self) -> None:
+        exif = image_dataclasses.ImageExifData(
+            white_balance="Custom2",
+            measured_wb_red="180",
+            measured_wb_green="100",
+            measured_wb_blue="160",
+        )
+
+        # X-Trans IV has no registered conversion, so a Custom mode is skipped.
+        with pytest.raises(recipe_values.InvalidWhiteBalance):
+            white_balance_values_from_exif(exif=exif, sensor="X-Trans IV")
+
+    def test_custom_mode_with_a_conversion_and_levels_converts(self) -> None:
+        exif = image_dataclasses.ImageExifData(
+            white_balance="Custom2",
+            white_balance_fine_tune="Red +0, Blue +0",
+            measured_wb_red="180",
+            measured_wb_green="100",
+            measured_wb_blue="160",
+        )
+
+        with patch.dict(custom_wb._CONVERSION_BY_SENSOR, {"X-Trans V": _single_point_conversion()}):
+            result = white_balance_values_from_exif(exif=exif, sensor="X-Trans V")
+
+        assert result == ("5000K", 0, 0)
+
+    def test_custom_mode_without_levels_raises_even_with_a_conversion(self) -> None:
+        exif = image_dataclasses.ImageExifData(white_balance="Custom")
+
+        with patch.dict(custom_wb._CONVERSION_BY_SENSOR, {"X-Trans V": _single_point_conversion()}):
+            with pytest.raises(recipe_values.InvalidWhiteBalance):
+                white_balance_values_from_exif(exif=exif, sensor="X-Trans V")
