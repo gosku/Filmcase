@@ -7,9 +7,13 @@ exif_to_recipe() to verify the field mapping rules described in:
 """
 
 from pathlib import Path
+from unittest.mock import patch
 
+import attrs
 import pytest
 
+from src.domain.images import custom_wb
+from src.domain.images import recipe_values
 from src.domain.images.queries import exif_to_recipe, read_image_exif
 
 FIXTURES = Path(__file__).resolve().parent.parent.parent.parent / "fixtures" / "recipe"
@@ -18,6 +22,51 @@ FIXTURES = Path(__file__).resolve().parent.parent.parent.parent / "fixtures" / "
 def _recipe(filename: str):
     """Read EXIF from a fixture file and convert to a recipe."""
     return exif_to_recipe(exif=read_image_exif(image_path=str(FIXTURES / filename)))
+
+
+def _single_point_conversion() -> custom_wb.CustomWbConversion:
+    return custom_wb.CustomWbConversion(
+        kelvin_locus=(
+            custom_wb.LocusPoint(
+                kelvin=5000, white_point=custom_wb.WhitePoint(r_over_g=1.8, b_over_g=1.6)
+            ),
+        ),
+        red_shift_table={0: 1.0},
+        blue_shift_table={0: 1.0},
+        ratio_floor=0.0,
+    )
+
+
+class TestCustomWhiteBalanceConversion:
+    def test_custom_wb_without_a_conversion_raises_so_the_image_is_skipped(self):
+        # A real X-S10 JPEG whose White Balance is Custom, with no registered
+        # conversion: unrepresentable, so the import skips it (the entry points
+        # catch InvalidWhiteBalance).
+        with pytest.raises(recipe_values.InvalidWhiteBalance):
+            _recipe("white_balance_custom.jpg")
+
+    def test_custom_wb_with_a_conversion_and_levels_becomes_a_kelvin_recipe(self):
+        # Trans V JPEGs carry the measured levels as the separate WB Red/Green/Blue
+        # MakerNote tags, which exiftool will not add to a JPEG that lacks them, so
+        # the levels and a Trans V model are evolved onto a real Custom-WB fixture's
+        # EXIF. 180/100/160 (R/G/B) sits on the 5000K locus point.
+        base = read_image_exif(image_path=str(FIXTURES / "white_balance_custom.jpg"))
+        exif = attrs.evolve(
+            base,
+            camera_model="X-T5",
+            measured_wb_red="180",
+            measured_wb_green="100",
+            measured_wb_blue="160",
+        )
+
+        with patch.dict(
+            custom_wb._CONVERSION_BY_SENSOR, {"X-Trans V": _single_point_conversion()}
+        ):
+            recipe = exif_to_recipe(exif=exif)
+
+        assert recipe.white_balance == "5000K"
+        assert recipe.white_balance_red == 0
+        assert recipe.white_balance_blue == 0
 
 
 # ---------------------------------------------------------------------------
