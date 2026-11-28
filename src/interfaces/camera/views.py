@@ -5,8 +5,8 @@ from django import http
 from django import shortcuts
 from django.views import generic
 
-from src.application.usecases.camera import get_camera_slots as get_camera_slots_uc
-from src.application.usecases.camera import get_collection_push_feasibility as collection_feasibility_uc
+from src.application.usecases.camera import get_collection_push_plan as get_collection_push_plan_uc
+from src.application.usecases.camera import get_slot_picker as get_slot_picker_uc
 from src.application.usecases.camera import push_collection as push_collection_uc
 from src.application.usecases.camera import push_recipe as push_recipe_uc
 from src.data import models
@@ -45,7 +45,11 @@ class SelectSlot(generic.View):
                 return shortcuts.render(
                     request,
                     "recipes/_select_slot_partial.html",
-                    {"recipe": self.recipe, "slots": [], "error": _WRONG_TRANSPORT_ERROR},
+                    {
+                        "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
+                        "slots": [],
+                        "error": _WRONG_TRANSPORT_ERROR,
+                    },
                 )
             return http.JsonResponse({"error": _WRONG_TRANSPORT_ERROR}, status=400)
         if not self.recipe.name:
@@ -54,184 +58,33 @@ class SelectSlot(generic.View):
 
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
         is_htmx = request.headers.get("HX-Request")
+        recipe_data = recipe_queries.recipe_data_from_model(recipe=self.recipe)
         try:
-            camera_slots = get_camera_slots_uc.get_camera_slots(recipe=self.recipe)
+            picker = get_slot_picker_uc.get_slot_picker(recipe=self.recipe)
         except ptp_device.CameraConnectionError as e:
             if is_htmx:
-                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": self.recipe, "slots": [], "error": f"Camera connection error: {e}"})
+                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": recipe_data, "slots": [], "error": f"Camera connection error: {e}"})
             return http.JsonResponse({"error": f"Camera connection error: {e}"}, status=503)
         except ptp_device.CameraWriteError as e:
             if is_htmx:
-                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": self.recipe, "slots": [], "error": f"Camera write error: {e}"})
+                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": recipe_data, "slots": [], "error": f"Camera write error: {e}"})
             return http.JsonResponse({"error": f"Camera write error: {e}"}, status=500)
         except Exception:
             structlog.get_logger().exception("Unexpected error in SelectSlot.get")
             if is_htmx:
-                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": self.recipe, "slots": [], "error": "Unexpected error happened"})
+                return shortcuts.render(request, "recipes/_select_slot_partial.html", {"recipe": recipe_data, "slots": [], "error": "Unexpected error happened"})
             return http.JsonResponse({"error": "Unexpected error happened"}, status=500)
-        feasibility_by_slot = {f.slot_index: f for f in camera_slots.feasibility}
-        slots = [
-            {
-                "label": f"C{s.index}",
-                "name": s.name,
-                "film_sim": s.film_sim_name,
-                # Without a feasibility verdict (no target recipe) every slot is
-                # pushable; with one, a backup-blob body may disable some.
-                "feasible": feasibility_by_slot[s.index].feasible if s.index in feasibility_by_slot else True,
-                "reason": feasibility_by_slot[s.index].reason if s.index in feasibility_by_slot else "",
-            }
-            for s in camera_slots.slots
-        ]
-        # Every blocked slot carries the same reason, so the picker shows one
-        # conflict note above the list: a short summary, with the full reason
-        # behind a click-to-open (i). The summary reads off which slots stay
-        # pushable; an incompatible recipe (empty reason) shows no note at all.
-        conflict_detail = next(
-            (s["reason"] for s in slots if not s["feasible"] and s["reason"]), ""
-        )
-        conflict_summary = ""
-        if conflict_detail:
-            pushable = [s["label"] for s in slots if s["feasible"]]
-            conflict_summary = (
-                f"This recipe can only replace {pushable[0]}."
-                if len(pushable) == 1
-                else "This recipe can't be pushed to any slot."
-            )
         template = "recipes/_select_slot_partial.html" if is_htmx else "recipes/select_slot.html"
         return shortcuts.render(
             request,
             template,
             {
-                "recipe": self.recipe,
-                "slots": slots,
-                "dropped_fields": camera_slots.dropped_fields,
-                "conflict_summary": conflict_summary,
-                "conflict_detail": conflict_detail,
+                "recipe": recipe_data,
+                "slots": picker.slots,
+                "dropped_fields": picker.dropped_fields,
+                "conflict_summary": picker.conflict_summary,
+                "conflict_detail": picker.conflict_detail,
             },
-        )
-
-
-@attrs.frozen
-class _CurrentSlotRow:
-    """A camera slot as it is right now, for the modal's "before" column."""
-
-    label: str      # "C1"
-    name: str       # display name currently stored in the slot ("" if blank)
-    film_sim: str   # current film simulation name ("" if unknown)
-
-
-@attrs.frozen
-class _AssignmentRow:
-    """A collection recipe paired with the slot it will be written to."""
-
-    label: str            # target slot, e.g. "C1"
-    recipe_id: int
-    recipe_name: str
-    film_sim: str         # the recipe's film simulation
-    replaces_name: str    # name currently in that slot ("" if blank), for mobile
-
-
-@attrs.frozen
-class _DroppedRow:
-    """A recipe that will not be written because the camera has fewer slots."""
-
-    recipe_id: int
-    recipe_name: str
-    film_sim: str
-
-
-@attrs.frozen
-class _UnrepresentableRow:
-    """A recipe the camera cannot store at all (e.g. a film sim the X-T2 lacks)."""
-
-    recipe_name: str
-    field: str
-    value: str
-
-
-@attrs.frozen
-class _CollectionPushContext:
-    collection_id: int
-    collection_name: str
-    camera_name: str
-    slot_count: int
-    current_slots: tuple[_CurrentSlotRow, ...]
-    assignments: tuple[_AssignmentRow, ...]
-    untouched: tuple[_CurrentSlotRow, ...]
-    dropped: tuple[_DroppedRow, ...]
-    # Whether the push can proceed on this model, and why not when it cannot.
-    feasible: bool
-    conflicts: tuple[str, ...]
-    dropped_fields: tuple[str, ...]
-    unrepresentable: tuple[_UnrepresentableRow, ...]
-    # True when the whole collection is pushed in one server operation (X-T2),
-    # rather than one recipe per slot.
-    single_operation: bool
-
-    @classmethod
-    def build(
-        cls,
-        *,
-        collection: recipe_queries.CollectionDetailData,
-        feasibility: "collection_feasibility_uc.CollectionPushFeasibility",
-    ) -> "_CollectionPushContext":
-        camera_name = feasibility.camera_model
-        slots = feasibility.slots
-        members_by_id = {member.recipe_id: member for member in collection.members}
-        slots_by_index = {slot.index: slot for slot in slots}
-        plan = recipe_queries.plan_collection_transfer(
-            member_recipe_ids=[member.recipe_id for member in collection.members],
-            slot_count=len(slots),
-        )
-        assignments = tuple(
-            _AssignmentRow(
-                label=f"C{assignment.slot_index}",
-                recipe_id=assignment.recipe_id,
-                recipe_name=members_by_id[assignment.recipe_id].name,
-                film_sim=members_by_id[assignment.recipe_id].film_simulation,
-                replaces_name=slots_by_index[assignment.slot_index].name,
-            )
-            for assignment in plan.assignments
-        )
-        written = len(plan.assignments)
-        untouched = tuple(
-            _CurrentSlotRow(label=f"C{slot.index}", name=slot.name, film_sim=slot.film_sim_name)
-            for slot in slots[written:]
-        )
-        dropped = tuple(
-            _DroppedRow(
-                recipe_id=recipe_id,
-                recipe_name=members_by_id[recipe_id].name,
-                film_sim=members_by_id[recipe_id].film_simulation,
-            )
-            for recipe_id in plan.dropped_recipe_ids
-        )
-        current_slots = tuple(
-            _CurrentSlotRow(label=f"C{slot.index}", name=slot.name, film_sim=slot.film_sim_name)
-            for slot in slots
-        )
-        unrepresentable = tuple(
-            _UnrepresentableRow(
-                recipe_name=members_by_id[item.recipe_id].name,
-                field=item.field,
-                value=item.value,
-            )
-            for item in feasibility.unrepresentable
-        )
-        return cls(
-            collection_id=collection.id,
-            collection_name=collection.name,
-            camera_name=camera_name,
-            slot_count=len(slots),
-            current_slots=current_slots,
-            assignments=assignments,
-            untouched=untouched,
-            dropped=dropped,
-            feasible=feasibility.ok,
-            conflicts=feasibility.conflicts,
-            dropped_fields=feasibility.dropped_fields,
-            unrepresentable=unrepresentable,
-            single_operation=feasibility.single_operation,
         )
 
 
@@ -263,14 +116,9 @@ class SelectCollectionSlots(generic.View):
     def get(self, request: http.HttpRequest, collection_id: int) -> http.HttpResponse:
         is_htmx = request.headers.get("HX-Request")
         try:
-            collection = recipe_queries.get_collection_detail(collection_id=collection_id)
-        except recipe_queries.CollectionNotFound:
+            context = get_collection_push_plan_uc.get_collection_push_plan(collection_id=collection_id)
+        except get_collection_push_plan_uc.CollectionNotFound:
             raise http.Http404
-
-        try:
-            feasibility = collection_feasibility_uc.get_collection_push_feasibility(
-                collection_id=collection_id
-            )
         except ptp_device.CameraConnectionError as e:
             error = f"Camera connection error: {e}"
             if is_htmx:
@@ -287,8 +135,6 @@ class SelectCollectionSlots(generic.View):
             if is_htmx:
                 return shortcuts.render(request, "recipes/partials/collection_push_modal.html", {"error": error})
             return http.JsonResponse({"error": error}, status=500)
-
-        context = _CollectionPushContext.build(collection=collection, feasibility=feasibility)
         return shortcuts.render(request, "recipes/partials/collection_push_modal.html", {"push": context})
 
 

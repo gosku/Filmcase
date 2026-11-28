@@ -533,6 +533,107 @@ def get_path_deltas(*, path_ids: list[int]) -> PathDeltaResult:
 
 
 @attrs.frozen
+class PanelRecipeData:
+    """One recipe as the graph comparison panel shows it."""
+
+    id: int
+    label: str
+    meta: str = ""
+
+
+@attrs.frozen
+class SimilarityHeadlineData:
+    """The similarity headline above the comparison panel's field diff."""
+
+    similarity_pct: int
+    closeness_label: str
+    identity_pct: int
+    extras_pct: int
+
+
+@attrs.frozen
+class ComparisonPanelData:
+    """
+    The graph comparison panel in one of its two states: a reference recipe on
+    its own, or a reference compared against a selected recipe.
+    """
+
+    reference: PanelRecipeData
+    compared: PanelRecipeData | None
+    properties: RecipePropertyView
+    # Set only when a recipe is being compared.
+    similarity: SimilarityHeadlineData | None
+    path_nodes: tuple[PathNodeDelta, ...]
+
+
+def build_comparison_panel(*, path_ids: Sequence[int]) -> ComparisonPanelData | None:
+    """
+    Build the graph comparison panel for an ordered path of recipe ids.
+
+    *path_ids* runs reference -> selected recipe. One id (or a path resolving to
+    a single recipe) renders the reference on its own; two or more compare the
+    first against the last, with the similarity headline and, for a path longer
+    than one hop, the per-node breakdown.
+
+    Returns None when no id resolves to a recipe, so the caller can 404.
+    """
+    recipes_by_id = {
+        r.pk: r for r in models.FujifilmRecipe.objects.filter(pk__in=path_ids)
+    }
+    ordered = [recipes_by_id[i] for i in path_ids if i in recipes_by_id]
+    if not ordered:
+        return None
+
+    reference = ordered[0]
+    compared = ordered[-1] if len(ordered) > 1 else None
+    if compared is None:
+        image_counts = get_image_counts(recipe_pks=[reference.pk])
+        return ComparisonPanelData(
+            reference=_panel_recipe(reference, image_count=image_counts.get(reference.pk, 0)),
+            compared=None,
+            properties=get_recipe_properties(recipe=reference),
+            similarity=None,
+            path_nodes=(),
+        )
+
+    path_nodes = get_path_deltas(path_ids=[r.pk for r in ordered]).path_nodes
+    return ComparisonPanelData(
+        reference=_panel_recipe(reference),
+        compared=_panel_recipe(compared),
+        properties=get_recipe_property_comparison(reference=reference, compared=compared),
+        similarity=_similarity_headline(reference=reference, compared=compared),
+        # A single hop needs no breakdown: the property list already shows every
+        # change between the two recipes.
+        path_nodes=path_nodes if len(path_nodes) > 2 else (),
+    )
+
+
+def _panel_recipe(recipe: models.FujifilmRecipe, *, image_count: int | None = None) -> PanelRecipeData:
+    meta = ""
+    if image_count is not None:
+        plural = "" if image_count == 1 else "s"
+        meta = f"{recipe.film_simulation} · {image_count:,} image{plural}"
+    return PanelRecipeData(id=recipe.pk, label=recipe.name or f"#{recipe.pk}", meta=meta)
+
+
+def _similarity_headline(
+    *, reference: models.FujifilmRecipe, compared: models.FujifilmRecipe,
+) -> SimilarityHeadlineData:
+    breakdown = recipe_similarity.compute_similarity_breakdown(
+        a=reference,
+        b=compared,
+        identity_weight=settings_queries.get_recipe_similarity_identity_weight(),
+        extras_weight=settings_queries.get_recipe_similarity_extras_weight(),
+    )
+    return SimilarityHeadlineData(
+        similarity_pct=round(breakdown.similarity * 100),
+        closeness_label=recipe_similarity.closeness_label(breakdown.similarity),
+        identity_pct=round(breakdown.identity_score * 100),
+        extras_pct=round(breakdown.extras_score * 100),
+    )
+
+
+@attrs.frozen
 class RecipeData:
     id: int
     name: str
@@ -594,6 +695,18 @@ def _to_recipe_data(recipe: models.FujifilmRecipe) -> RecipeData:
     )
 
 
+def recipe_data_from_model(*, recipe: models.FujifilmRecipe) -> RecipeData:
+    """
+    Serialise a recipe model into a ``RecipeData`` value object.
+
+    For interface callers that need to hand a recipe to a template without
+    leaking the ORM instance. This is a pure in-memory projection with no
+    queries; ``image_count`` is read from an annotation when present and
+    defaults to zero otherwise.
+    """
+    return _to_recipe_data(recipe)
+
+
 def recipe_is_editable(*, recipe_id: int) -> bool:
     """
     Return True if the recipe has no associated Images.
@@ -603,6 +716,69 @@ def recipe_is_editable(*, recipe_id: int) -> bool:
     settings fields are protected.
     """
     return not models.Image.objects.filter(fujifilm_recipe_id=recipe_id).exists()
+
+
+def locked_recipe_settings_form_defaults(*, recipe: models.FujifilmRecipe) -> dict[str, str]:
+    """
+    Return the stored settings of a recipe whose settings are locked, keyed by
+    edit-form field name, or an empty dict when the recipe is still editable.
+
+    A recipe with associated images keeps only its name and description editable;
+    its settings must not change. The edit form disables those inputs, so a POST
+    omits them. These defaults are backfilled into such a POST so the submitted
+    settings still match the stored recipe and form validation passes.
+    """
+    if recipe_is_editable(recipe_id=recipe.pk):
+        return {}
+    wb_value, kelvin = _parse_white_balance_for_form(white_balance=recipe.white_balance)
+    defaults: dict[str, str] = {
+        "film_simulation": recipe.film_simulation,
+        "dynamic_range": recipe.dynamic_range or "",
+        "d_range_priority": recipe.d_range_priority,
+        "grain_roughness": recipe.grain_roughness,
+        "grain_size": recipe.grain_size or "",
+        "color_chrome_effect": recipe.color_chrome_effect,
+        "color_chrome_fx_blue": recipe.color_chrome_fx_blue,
+        "white_balance": wb_value,
+        "white_balance_red": str(recipe.white_balance_red),
+        "white_balance_blue": str(recipe.white_balance_blue),
+        **({"highlight": str(recipe.highlight)} if recipe.highlight is not None else {}),
+        **({"shadow": str(recipe.shadow)} if recipe.shadow is not None else {}),
+        **({"color": str(recipe.color)} if recipe.color is not None else {}),
+        **({"monochromatic_color_warm_cool": str(recipe.monochromatic_color_warm_cool)} if recipe.monochromatic_color_warm_cool is not None else {}),
+        **({"monochromatic_color_magenta_green": str(recipe.monochromatic_color_magenta_green)} if recipe.monochromatic_color_magenta_green is not None else {}),
+        "sharpness": str(recipe.sharpness) if recipe.sharpness is not None else "0",
+        "high_iso_nr": str(recipe.high_iso_nr) if recipe.high_iso_nr is not None else "0",
+        "clarity": str(recipe.clarity) if recipe.clarity is not None else "0",
+    }
+    if kelvin is not None:
+        defaults["kelvin_temperature"] = str(kelvin)
+    return defaults
+
+
+def _parse_white_balance_for_form(white_balance: str) -> tuple[str, int | None]:
+    """Split a stored white balance into the form's (mode, Kelvin) pair."""
+    if white_balance.endswith("K"):
+        try:
+            return "Kelvin", int(white_balance[:-1])
+        except ValueError:
+            pass
+    return white_balance, None
+
+
+def recipe_card_preview_is_renderable(*, recipe_id: int, image_id: int | None) -> bool:
+    """
+    Return whether a recipe card preview can be generated: the recipe exists and,
+    when a background image is chosen, that image exists too.
+
+    A cheap existence check so the picker can show a friendly message rather than
+    a broken image; the card itself is composed when the browser loads the file.
+    """
+    if not models.FujifilmRecipe.objects.filter(pk=recipe_id).exists():
+        return False
+    if image_id is not None and not models.Image.objects.filter(pk=image_id).exists():
+        return False
+    return True
 
 
 def _version_line_recipe_ids(*, recipe_id: int) -> frozenset[int]:

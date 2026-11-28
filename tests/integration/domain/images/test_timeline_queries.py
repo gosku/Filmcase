@@ -29,7 +29,7 @@ class TestGetImagesPage:
             active_filters={}, rating_first=False, cursor=None, direction=Direction.OLDER, limit=10
         )
 
-        assert [i.pk for i in page.images] == [new.pk, mid.pk, old.pk]
+        assert [i.id for i in page.images] == [new.pk, mid.pk, old.pk]
         assert page.has_newer is False
         assert page.has_older is False
 
@@ -44,9 +44,9 @@ class TestGetImagesPage:
         )
 
         newest_to_oldest = [i.pk for i in reversed(images)]
-        assert [i.pk for i in first.images] == newest_to_oldest[:3]
+        assert [i.id for i in first.images] == newest_to_oldest[:3]
         assert first.has_older is True
-        assert [i.pk for i in second.images] == newest_to_oldest[3:]
+        assert [i.id for i in second.images] == newest_to_oldest[3:]
         assert second.has_older is False
 
     def test_newer_paging_returns_newer_rows_in_natural_order(self) -> None:
@@ -60,7 +60,7 @@ class TestGetImagesPage:
         )
 
         # older_cursor of the first page points at Apr; scrolling up yields Jun, May.
-        assert [i.pk for i in up.images] == [images[5].pk, images[4].pk]
+        assert [i.id for i in up.images] == [images[5].pk, images[4].pk]
         assert up.has_older is True
 
     def test_ties_broken_by_id(self) -> None:
@@ -73,7 +73,7 @@ class TestGetImagesPage:
         )
 
         # Same taken_at: id ascending is the tiebreak, so lower id comes first.
-        assert [i.pk for i in page.images] == [a.pk, b.pk]
+        assert [i.id for i in page.images] == [a.pk, b.pk]
 
     def test_undated_images_sort_after_dated_and_stay_reachable(self) -> None:
         dated = _img(_dt(2026, 1, 1))
@@ -86,8 +86,8 @@ class TestGetImagesPage:
             active_filters={}, rating_first=False, cursor=first.older_cursor, direction=Direction.OLDER, limit=1
         )
 
-        assert [i.pk for i in first.images] == [dated.pk]
-        assert [i.pk for i in second.images] == [undated.pk]
+        assert [i.id for i in first.images] == [dated.pk]
+        assert [i.id for i in second.images] == [undated.pk]
         assert second.has_older is False
 
 
@@ -102,7 +102,7 @@ class TestRatingFirst:
         )
 
         # Rated photos lead; the whole gallery still lists them first.
-        assert [i.pk for i in page.images] == [rated.pk, unrated_new.pk, unrated_old.pk]
+        assert [i.id for i in page.images] == [rated.pk, unrated_new.pk, unrated_old.pk]
 
     def test_jump_lands_in_the_unrated_tail_after_rated(self) -> None:
         rated_dec = _img(_dt(2020, 12, 20), rating=4)
@@ -113,8 +113,8 @@ class TestRatingFirst:
             active_filters={}, rating_first=True, target=_dt(2021, 1, 1, 0), limit=10
         )
 
-        assert [i.pk for i in page.images] == [unrated_dec.pk]
-        assert rated_dec.pk not in [i.pk for i in page.images]
+        assert [i.id for i in page.images] == [unrated_dec.pk]
+        assert rated_dec.pk not in [i.id for i in page.images]
         assert page.has_newer is True
 
 
@@ -129,14 +129,14 @@ class TestGetImagesFromDate:
             active_filters={}, rating_first=False, target=_dt(2021, 1, 1, 0), limit=1
         )
 
-        assert [i.pk for i in page.images] == [dec_late.pk]
+        assert [i.id for i in page.images] == [dec_late.pk]
         assert page.has_older is True
         assert page.has_newer is True
         # older_cursor continues into December, then earlier months.
         older = timeline_queries.get_images_page(
             active_filters={}, rating_first=False, cursor=page.older_cursor, direction=Direction.OLDER, limit=1
         )
-        assert [i.pk for i in older.images] == [dec_early.pk]
+        assert [i.id for i in older.images] == [dec_early.pk]
 
     def test_empty_month_lands_at_closest_earlier_image(self) -> None:
         _img(_dt(2026, 1, 1))
@@ -146,7 +146,7 @@ class TestGetImagesFromDate:
             active_filters={}, rating_first=False, target=_dt(2021, 1, 1, 0), limit=1
         )
 
-        assert [i.pk for i in page.images] == [earlier.pk]
+        assert [i.id for i in page.images] == [earlier.pk]
 
 
 class TestGetTimelineDistribution:

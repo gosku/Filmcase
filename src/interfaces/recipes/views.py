@@ -36,7 +36,6 @@ from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import graph as recipe_graph
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes import queries as recipe_queries
-from src.domain.recipes import similarity as recipe_similarity
 from src.domain.settings import queries as settings_queries
 from src.domain.recipes.cards.designs import aperture as aperture_design
 from src.domain.recipes.cards.designs import base as card_designs
@@ -177,7 +176,7 @@ class MoveRecipeToVersionLine(generic.View):
 
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
         return shortcuts.render(request, "recipes/partials/move_version_line_modal.html", {
-            "recipe": self.recipe,
+            "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
         })
 
     def post(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
@@ -421,21 +420,17 @@ class RecipesGraph(generic.View):
         )
         root_id = result.graph_data.root_id
         cyto_elements = _cyto_elements(graph_data=result.graph_data)
-        root_label = ""
-        if root_id is not None:
-            root_node = next((n for n in result.graph_data.nodes if n.id == root_id), None)
-            root_label = root_node.label if root_node else ""
 
         # The sidebar and the panel are rendered from the same templates the
         # page uses, so the markup has one source whether it arrives on load or
         # after the film simulation or named filter changes.
+        root_label = ""
         panel_html = ""
         if root_id is not None:
-            panel_html = render_comparison_panel(
-                request=request,
-                reference=models.FujifilmRecipe.objects.get(pk=root_id),
-                compared=None,
-            )
+            panel = recipe_queries.build_comparison_panel(path_ids=[root_id])
+            if panel is not None:
+                root_label = panel.reference.label
+                panel_html = _render_comparison_panel(request=request, panel=panel)
         sidebar_html = _render_graph_sidebar(
             request=request,
             rows=GraphRecipeRow.from_nodes(result.recipes_by_similarity, root_id),
@@ -483,9 +478,8 @@ class RecipeGraph(generic.View):
             named_only=_named_only(request),
         )
         cyto_elements = _cyto_elements(graph_data=result.graph_data)
-        panel_html = render_comparison_panel(
-            request=request, reference=self.recipe, compared=None,
-        )
+        panel = recipe_queries.build_comparison_panel(path_ids=[self.recipe.pk])
+        panel_html = _render_comparison_panel(request=request, panel=panel) if panel is not None else ""
         sidebar_html = _render_graph_sidebar(
             request=request,
             rows=GraphRecipeRow.from_nodes(
@@ -586,7 +580,7 @@ class SetRecipeName(generic.View):
             recipe_operations.set_recipe_name(recipe=self.recipe, name=name)
         except recipe_operations.RecipeNameValidationError:
             return shortcuts.render(request, "recipes/_recipe_name_prompt.html", {
-                "recipe": self.recipe,
+                "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
                 "error": "Name must be 25 ASCII characters max.",
                 "show_form": True,
                 "submitted_name": name,
@@ -594,12 +588,16 @@ class SetRecipeName(generic.View):
         except Exception:
             structlog.get_logger().exception("Unexpected error in SetRecipeName.post")
             return shortcuts.render(request, "recipes/_recipe_name_prompt.html", {
-                "recipe": self.recipe,
+                "recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe),
                 "error": "Something unexpected happened.",
                 "show_form": True,
                 "submitted_name": name,
             })
-        return shortcuts.render(request, "recipes/_recipe_name_row.html", {"recipe": self.recipe})
+        return shortcuts.render(
+            request,
+            "recipes/_recipe_name_row.html",
+            {"recipe": recipe_queries.recipe_data_from_model(recipe=self.recipe)},
+        )
 
 
 class SetRecipeCoverImage(generic.View):
@@ -805,95 +803,20 @@ class ImportRecipesFromUploadedQrCards(generic.View):
         )
 
 
-@_attrs.frozen
-class PanelRecipe:
-    """
-    The bare recipe details the comparison panel renders.
-    """
-
-    id: int
-    label: str
-    meta: str = ""
-
-
-def _panel_recipe(recipe: models.FujifilmRecipe, *, image_count: int | None = None) -> PanelRecipe:
-    meta = ""
-    if image_count is not None:
-        plural = "" if image_count == 1 else "s"
-        meta = f"{recipe.film_simulation} · {image_count:,} image{plural}"
-    return PanelRecipe(id=recipe.pk, label=recipe.name or f"#{recipe.pk}", meta=meta)
-
-
-@_attrs.frozen
-class SimilarityHeadline:
-    """
-    The similarity headline the comparison panel shows above the field diff.
-    """
-
-    similarity_pct: int
-    closeness_label: str
-    identity_pct: int
-    extras_pct: int
-
-
-def _similarity_headline(
-    *, reference: models.FujifilmRecipe, compared: models.FujifilmRecipe,
-) -> SimilarityHeadline:
-    breakdown = recipe_similarity.compute_similarity_breakdown(
-        a=reference,
-        b=compared,
-        identity_weight=settings_queries.get_recipe_similarity_identity_weight(),
-        extras_weight=settings_queries.get_recipe_similarity_extras_weight(),
-    )
-    return SimilarityHeadline(
-        similarity_pct=round(breakdown.similarity * 100),
-        closeness_label=recipe_similarity.closeness_label(breakdown.similarity),
-        identity_pct=round(breakdown.identity_score * 100),
-        extras_pct=round(breakdown.extras_score * 100),
-    )
-
-
-def render_comparison_panel(
-    *,
-    request: http.HttpRequest,
-    reference: models.FujifilmRecipe,
-    compared: models.FujifilmRecipe | None,
-    path_ids: list[int] | None = None,
+def _render_comparison_panel(
+    *, request: http.HttpRequest, panel: recipe_queries.ComparisonPanelData,
 ) -> str:
-    """
-    Render the graph's right-hand panel as an HTML fragment.
-
-    With *compared* unset this is the reference recipe on its own; with it set,
-    the two are compared property by property and *path_ids* drives the delta
-    breakdown along the route between them.
-    """
-    if compared is None:
-        properties = recipe_queries.get_recipe_properties(recipe=reference)
-        image_counts = recipe_queries.get_image_counts(recipe_pks=[reference.pk])
-        context: dict[str, object] = {
-            "reference": _panel_recipe(reference, image_count=image_counts.get(reference.pk, 0)),
-            "compared": None,
-            "properties": properties,
-        }
-    else:
-        properties = recipe_queries.get_recipe_property_comparison(
-            reference=reference, compared=compared,
-        )
-        path_nodes: tuple[recipe_queries.PathNodeDelta, ...] = ()
-        if path_ids:
-            path_nodes = recipe_queries.get_path_deltas(path_ids=path_ids).path_nodes
-        context = {
-            "reference": _panel_recipe(reference),
-            "compared": _panel_recipe(compared),
-            "properties": properties,
-            "similarity": _similarity_headline(reference=reference, compared=compared),
-            # A single hop needs no breakdown: the property list above already
-            # says everything that changed.
-            "path_nodes": path_nodes if len(path_nodes) > 2 else (),
-        }
-
+    """Render the graph's right-hand panel value object as an HTML fragment."""
     return loader.render_to_string(
-        "recipes/partials/graph_comparison_panel.html", context, request=request,
+        "recipes/partials/graph_comparison_panel.html",
+        {
+            "reference": panel.reference,
+            "compared": panel.compared,
+            "properties": panel.properties,
+            "similarity": panel.similarity,
+            "path_nodes": panel.path_nodes,
+        },
+        request=request,
     )
 
 
@@ -914,21 +837,10 @@ class RecipeComparisonPanel(generic.View):
         if not path_ids:
             return http.HttpResponseBadRequest("ids parameter is required")
 
-        recipes_by_id = {
-            r.pk: r for r in models.FujifilmRecipe.objects.filter(pk__in=path_ids)
-        }
-        ordered = [recipes_by_id[i] for i in path_ids if i in recipes_by_id]
-        if not ordered:
+        panel = recipe_queries.build_comparison_panel(path_ids=path_ids)
+        if panel is None:
             raise http.Http404("no recipes matched the given ids")
-
-        reference = ordered[0]
-        compared = ordered[-1] if len(ordered) > 1 else None
-        return http.HttpResponse(render_comparison_panel(
-            request=request,
-            reference=reference,
-            compared=compared,
-            path_ids=[r.pk for r in ordered],
-        ))
+        return http.HttpResponse(_render_comparison_panel(request=request, panel=panel))
 
 
 _CARD_DESIGN_NAMES: tuple[str, ...] = ("classic", "aperture", "contact_sheet")
@@ -970,9 +882,8 @@ class _RecipeCardModalContext:
 class _ImageThumbnailContext:
     pk: int
 
-    @classmethod
-    def from_model(cls, image: models.Image) -> "_ImageThumbnailContext":
-        return cls(pk=image.pk)
+
+_RECIPE_CARD_MODAL_IMAGE_LIMIT = 12
 
 
 @_attrs.frozen
@@ -999,15 +910,15 @@ class RecipeCardModal(generic.View):
         self.recipe = shortcuts.get_object_or_404(models.FujifilmRecipe, pk=kwargs["recipe_id"])
 
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
-        images = models.Image.objects.filter(
-            fujifilm_recipe=self.recipe,
-        ).order_by("-rating", "-taken_at")[:12]
+        image_ids = image_queries.get_recipe_cover_candidate_ids(
+            recipe_id=self.recipe.pk, limit=_RECIPE_CARD_MODAL_IMAGE_LIMIT
+        )
         return shortcuts.render(
             request,
             "recipes/partials/recipe_card_modal.html",
             {
                 "recipe": _RecipeCardModalContext.from_model(self.recipe),
-                "images": [_ImageThumbnailContext.from_model(img) for img in images],
+                "images": [_ImageThumbnailContext(pk=image_id) for image_id in image_ids],
             },
         )
 
@@ -1048,11 +959,9 @@ class RecipeCardPreview(generic.View):
     def get(self, request: http.HttpRequest, recipe_id: int) -> http.HttpResponse:
         image_id_raw = request.GET.get("image_id")
         image_id = int(image_id_raw) if image_id_raw else None
-        # Cheap existence checks so a bad recipe/image shows a friendly message
-        # instead of a broken image; the expensive render happens in the file view.
-        recipe_missing = not models.FujifilmRecipe.objects.filter(pk=recipe_id).exists()
-        image_missing = image_id is not None and not models.Image.objects.filter(pk=image_id).exists()
-        if recipe_missing or image_missing:
+        # A friendly message for a bad recipe/image rather than a broken image;
+        # the expensive render happens in the file view.
+        if not recipe_queries.recipe_card_preview_is_renderable(recipe_id=recipe_id, image_id=image_id):
             return shortcuts.render(
                 request,
                 "recipes/partials/recipe_card_result.html",
@@ -1213,33 +1122,12 @@ class EditRecipe(generic.FormView):  # type: ignore[type-arg]
 
     def get_form_kwargs(self) -> dict[str, object]:
         kwargs = super().get_form_kwargs()
-        if self.request.method == "POST" and not recipe_queries.recipe_is_editable(recipe_id=self.recipe.pk):
+        # When the recipe's settings are locked (it has images), its disabled
+        # inputs are not posted, so backfill the stored values to keep the
+        # submission valid. The query returns nothing when the recipe is editable.
+        if self.request.method == "POST":
             data = kwargs["data"].copy()
-            r = self.recipe
-            wb_value, kelvin = _parse_white_balance_for_form(r.white_balance)
-            settings_defaults: dict[str, str] = {
-                "film_simulation": r.film_simulation,
-                "dynamic_range": r.dynamic_range or "",
-                "d_range_priority": r.d_range_priority,
-                "grain_roughness": r.grain_roughness,
-                "grain_size": r.grain_size or "",
-                "color_chrome_effect": r.color_chrome_effect,
-                "color_chrome_fx_blue": r.color_chrome_fx_blue,
-                "white_balance": wb_value,
-                "white_balance_red": str(r.white_balance_red),
-                "white_balance_blue": str(r.white_balance_blue),
-                **({"highlight": str(r.highlight)} if r.highlight is not None else {}),
-                **({"shadow": str(r.shadow)} if r.shadow is not None else {}),
-                **({"color": str(r.color)} if r.color is not None else {}),
-                **({"monochromatic_color_warm_cool": str(r.monochromatic_color_warm_cool)} if r.monochromatic_color_warm_cool is not None else {}),
-                **({"monochromatic_color_magenta_green": str(r.monochromatic_color_magenta_green)} if r.monochromatic_color_magenta_green is not None else {}),
-                "sharpness": str(r.sharpness) if r.sharpness is not None else "0",
-                "high_iso_nr": str(r.high_iso_nr) if r.high_iso_nr is not None else "0",
-                "clarity": str(r.clarity) if r.clarity is not None else "0",
-            }
-            if kelvin is not None:
-                settings_defaults["kelvin_temperature"] = str(kelvin)
-            for key, value in settings_defaults.items():
+            for key, value in recipe_queries.locked_recipe_settings_form_defaults(recipe=self.recipe).items():
                 if key not in data:
                     data[key] = value
             kwargs["data"] = data
@@ -1247,7 +1135,7 @@ class EditRecipe(generic.FormView):  # type: ignore[type-arg]
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
         context: dict[str, object] = super().get_context_data(**kwargs)
-        context["recipe"] = self.recipe
+        context["recipe"] = recipe_queries.recipe_data_from_model(recipe=self.recipe)
         context["is_settings_editable"] = recipe_queries.recipe_is_editable(recipe_id=self.recipe.pk)
         context["monochromatic_film_sims_json"] = json.dumps(
             sorted(recipe_constants.MONOCHROMATIC_FILM_SIMULATIONS)
@@ -1361,7 +1249,6 @@ class CreateRecipeVersion(generic.FormView):  # type: ignore[type-arg]
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
         context: dict[str, object] = super().get_context_data(**kwargs)
-        context["recipe"] = self.recipe
         context["monochromatic_film_sims_json"] = json.dumps(
             sorted(recipe_constants.MONOCHROMATIC_FILM_SIMULATIONS)
         )

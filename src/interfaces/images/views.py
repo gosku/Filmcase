@@ -1,4 +1,3 @@
-import mimetypes
 from datetime import datetime, tzinfo
 from pathlib import Path
 
@@ -53,20 +52,6 @@ def _timeline_data(
     }
 
 
-def _exclusive_month_end(*, year_month: str, tz: tzinfo) -> datetime:
-    """
-    Turn a ``YYYY-MM`` jump target into the exclusive upper bound for the seek:
-    the first moment of the month *after* the one requested, in *tz*.
-
-    :raises ValueError: if *year_month* is not ``YYYY-MM``.
-    """
-    year_str, month_str = year_month.split("-")
-    year, month = int(year_str), int(month_str)
-    if not 1 <= month <= 12:
-        raise ValueError(year_month)
-    return datetime(year + 1, 1, 1, tzinfo=tz) if month == 12 else datetime(year, month + 1, 1, tzinfo=tz)
-
-
 def _page_context(page: timeline_queries.ImagePage) -> dict[str, object]:
     return {
         "images": page.images,
@@ -94,7 +79,7 @@ def _focused_page(
     """
     if to_date:
         try:
-            target = _exclusive_month_end(year_month=to_date, tz=tz)
+            target = timeline_queries.exclusive_month_end(year_month=to_date, tz=tz)
         except (ValueError, TypeError):
             pass
         else:
@@ -242,7 +227,7 @@ class GalleryResults(generic.View):
         to_date = request.GET.get("to_date")
         if to_date:
             try:
-                target = _exclusive_month_end(year_month=to_date, tz=dj_tz.get_current_timezone())
+                target = timeline_queries.exclusive_month_end(year_month=to_date, tz=dj_tz.get_current_timezone())
             except (ValueError, TypeError):
                 return http.HttpResponseBadRequest("to_date must be YYYY-MM")
             page = timeline_queries.get_images_from_date(
@@ -274,8 +259,9 @@ class ImageFile(generic.View):
         self.image = shortcuts.get_object_or_404(models.Image, pk=kwargs["image_id"])
 
     def get(self, request: http.HttpRequest, image_id: int) -> http.HttpResponseBase:
-        path = Path(self.image.filepath)
-        if not path.is_file():
+        try:
+            servable = image_queries.resolve_image_file(image=self.image)
+        except image_queries.ImageFileNotFound:
             raise http.Http404
         width_param = request.GET.get("width")
         if width_param:
@@ -283,9 +269,8 @@ class ImageFile(generic.View):
                 width = int(width_param)
             except ValueError:
                 raise http.Http404
-            return _resized_image_response(path, width)
-        content_type, _ = mimetypes.guess_type(self.image.filepath)
-        return http.FileResponse(path.open("rb"), content_type=content_type or "image/jpeg")
+            return _resized_image_response(servable.path, width)
+        return http.FileResponse(servable.path.open("rb"), content_type=servable.content_type)
 
 
 class SetImageRating(generic.View):

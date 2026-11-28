@@ -1,13 +1,12 @@
-import os
-
 from django import http, shortcuts, urls
-from django.core import paginator as django_paginator
 from django.views import generic
 
 from src.application.usecases.library import add_library_folder as add_library_folder_uc
 from src.application.usecases.library import browse_filesystem as browse_filesystem_uc
 from src.application.usecases.library import dataclasses as library_dataclasses
+from src.application.usecases.library import get_folder_ignored_images as get_folder_ignored_images_uc
 from src.application.usecases.library import get_folder_removal_preview as get_folder_removal_preview_uc
+from src.application.usecases.library import get_sync_status as get_sync_status_uc
 from src.application.usecases.library import retry_ignored_images as retry_ignored_images_uc
 from src.application.usecases.library import sync_library_folder as sync_library_folder_uc
 from src.application.usecases.library import trigger_folder_removal as trigger_folder_removal_uc
@@ -46,37 +45,6 @@ def _render_library_list(request: http.HttpRequest, *, error: str | None = None)
     if error is not None:
         context["error"] = error
     return shortcuts.render(request, "library/library.html", context)
-
-
-def _sync_status(run: models.SyncRun) -> library_dataclasses.SyncRunData:
-    total = run.total
-    is_removing = run.state == models.SyncRun.STATE_REMOVING
-    # A removal counts its progress in images removed; every other phase counts
-    # images that reached a terminal import outcome.
-    handled = run.removed if is_removing else run.processed + run.skipped + run.errors
-    percent = int(handled / total * 100) if total else 0
-    return library_dataclasses.SyncRunData(
-        folder_id=run.folder_id,
-        total=total,
-        processed=run.processed,
-        skipped=run.skipped,
-        errors=run.errors,
-        handled=handled,
-        percent=percent,
-        removed=run.removed,
-        missing_found=run.missing_found,
-        uncovered_found=run.uncovered_found,
-        is_active=run.state in models.SyncRun.ACTIVE_STATES,
-        is_scanning=run.state == models.SyncRun.STATE_SCANNING,
-        is_processing=run.state == models.SyncRun.STATE_PROCESSING,
-        is_pruning=run.state == models.SyncRun.STATE_PRUNING,
-        is_removing=is_removing,
-        is_completed=run.state == models.SyncRun.STATE_COMPLETED,
-        is_failed=run.state == models.SyncRun.STATE_FAILED,
-        is_interrupted=run.state == models.SyncRun.STATE_INTERRUPTED,
-        folder_is_missing=run.failure_reason == models.SyncRun.FAILED_FOLDER_MISSING,
-        prune_skipped_by_guard=run.prune_skipped == models.SyncRun.SKIPPED_GUARD,
-    )
 
 
 class LibraryFolderList(generic.View):
@@ -207,16 +175,13 @@ class LibraryFolderSyncStatus(generic.View):
 
     def get(self, request: http.HttpRequest, folder_id: int) -> http.HttpResponse:
         try:
-            domain_queries.get_library_folder(folder_id=folder_id)
-        except domain_queries.LibraryFolderNotFound:
+            status = get_sync_status_uc.get_sync_status(folder_id=folder_id)
+        except get_sync_status_uc.LibraryFolderNotFound:
             # The folder was removed (a removal run just finalised), so the row it
             # was polling should disappear rather than fall back to "Not synced".
             return shortcuts.render(request, "library/partials/folder_row_removed.html", {
                 "folder_id": folder_id,
             })
-
-        run = domain_queries.get_latest_sync_run(folder_id=folder_id)
-        status = _sync_status(run) if run is not None else None
         return shortcuts.render(request, "library/partials/sync_status.html", {
             "status": status,
             "folder_id": folder_id,
@@ -258,46 +223,6 @@ class FilesystemBrowser(generic.View):
         })
 
 
-_IGNORED_REASON_LABELS = {
-    models.IgnoredImage.REASON_NO_FILM_SIMULATION: "Not a Fujifilm photo",
-    models.IgnoredImage.REASON_INVALID_RECIPE_DATA: "Recipe could not be read",
-    models.IgnoredImage.REASON_ERROR: "Failed with an error",
-    models.IgnoredImage.REASON_USER_REMOVED: "Removed from the gallery",
-}
-# An error is worth retrying by hand, and a user-removed file is un-ignored to
-# let the next sync import it again. The other two are verdicts on the file's own
-# contents, so an unchanged file gets the same verdict again.
-_RETRY_CHANGES_SOMETHING = {
-    models.IgnoredImage.REASON_ERROR,
-    models.IgnoredImage.REASON_USER_REMOVED,
-}
-
-
-def _ignored_image_data(ignored: models.IgnoredImage) -> library_dataclasses.IgnoredImageData:
-    return library_dataclasses.IgnoredImageData(
-        ignored_id=ignored.pk,
-        filepath=ignored.filepath,
-        filename=os.path.basename(ignored.filepath),
-        reason_label=_IGNORED_REASON_LABELS.get(ignored.reason, ignored.reason),
-        detail=ignored.detail,
-        created_at=ignored.created_at,
-        retry_is_a_no_op_until_the_file_changes=ignored.reason not in _RETRY_CHANGES_SOMETHING,
-    )
-
-
-def _reason_filters(*, counts: dict[str, int], active: str | None) -> list[library_dataclasses.IgnoredReasonFilter]:
-    return [
-        library_dataclasses.IgnoredReasonFilter(
-            code=code,
-            label=label,
-            count=counts.get(code, 0),
-            is_active=active == code,
-        )
-        for code, label in _IGNORED_REASON_LABELS.items()
-        if counts.get(code, 0)
-    ]
-
-
 class LibraryFolderIgnoredImages(generic.View):
     """List the files this folder's syncs could not import.
 
@@ -306,27 +231,25 @@ class LibraryFolderIgnoredImages(generic.View):
 
     def get(self, request: http.HttpRequest, folder_id: int) -> http.HttpResponse:
         try:
-            folder = domain_queries.get_library_folder(folder_id=folder_id)
-        except domain_queries.LibraryFolderNotFound:
+            result = get_folder_ignored_images_uc.get_folder_ignored_images(
+                folder_id=folder_id,
+                reason=request.GET.get("reason") or None,
+                page_number=request.GET.get("page", 1),
+                page_size=settings_queries.get_gallery_page_size(),
+            )
+        except get_folder_ignored_images_uc.LibraryFolderNotFound:
             raise http.Http404
-
-        reason = request.GET.get("reason") or None
-        ignored = domain_queries.get_ignored_images(folder_id=folder_id, reason=reason)
-        counts = domain_queries.count_ignored_images_by_reason(folder_id=folder_id)
-        page_obj = django_paginator.Paginator(ignored, settings_queries.get_gallery_page_size()).get_page(
-            request.GET.get("page", 1)
-        )
 
         return shortcuts.render(request, "library/ignored_images.html", {
             "active_tab": "library",
-            "folder": _folder_data(folder),
-            "ignored_images": [_ignored_image_data(i) for i in page_obj],
-            "page_obj": page_obj,
-            "reason_filters": _reason_filters(counts=counts, active=reason),
-            "active_reason": reason,
-            "total": sum(counts.values()),
-            "error_count": counts.get(models.IgnoredImage.REASON_ERROR, 0),
-            "error_reason_code": models.IgnoredImage.REASON_ERROR,
+            "folder": result.folder,
+            "ignored_images": result.page.items,
+            "page_obj": result.page,
+            "reason_filters": result.reason_filters,
+            "active_reason": result.active_reason,
+            "total": result.total,
+            "error_count": result.error_count,
+            "error_reason_code": result.error_reason_code,
         })
 
 

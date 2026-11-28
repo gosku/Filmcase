@@ -25,7 +25,9 @@ from django.db import models as db_models
 from django.db.models.functions import TruncMonth
 
 from src.data import models
+from src.domain.images import dataclasses as image_dataclasses
 from src.domain.images import filter_queries
+from src.domain.images import queries as image_queries
 
 
 class Direction(Enum):
@@ -63,7 +65,7 @@ class TimelineDistribution:
 
 @attrs.frozen
 class ImagePage:
-    images: tuple[models.Image, ...]
+    images: tuple[image_dataclasses.ImageData, ...]
     newer_cursor: str | None
     older_cursor: str | None
     has_newer: bool
@@ -97,6 +99,20 @@ def decode_cursor(*, raw: str) -> Cursor:
         )
     except (ValueError, KeyError, TypeError):
         raise InvalidCursor(raw=raw)
+
+
+def exclusive_month_end(*, year_month: str, tz: tzinfo) -> datetime:
+    """
+    Turn a ``YYYY-MM`` jump target into the exclusive upper bound for the seek:
+    the first moment of the month *after* the one requested, in *tz*.
+
+    :raises ValueError: if *year_month* is not ``YYYY-MM``.
+    """
+    year_str, month_str = year_month.split("-")
+    year, month = int(year_str), int(month_str)
+    if not 1 <= month <= 12:
+        raise ValueError(year_month)
+    return datetime(year + 1, 1, 1, tzinfo=tz) if month == 12 else datetime(year, month + 1, 1, tzinfo=tz)
 
 
 def get_timeline_distribution(
@@ -258,7 +274,7 @@ def _page_from_rows(
         has_newer = has_more
         has_older = True
     return ImagePage(
-        images=tuple(rows),
+        images=tuple(image_queries.image_data_from_model(row, include_exif=False) for row in rows),
         newer_cursor=newer_cursor,
         older_cursor=older_cursor,
         has_newer=has_newer,
