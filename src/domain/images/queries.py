@@ -15,6 +15,7 @@ from django.db.models.functions import TruncWeek, TruncMonth, TruncYear
 
 from src.data import models
 from src.data.camera import constants as camera_constants
+from src.domain.images import custom_wb
 from src.domain.images import dataclasses as image_dataclasses
 from src.domain.images import filter_queries
 from src.domain.images import recipe_values
@@ -73,6 +74,9 @@ EXIFTOOL_FIELD_MAP = {
     "White Balance": "white_balance",
     "White Balance Fine Tune": "white_balance_fine_tune",
     "Color Temperature": "color_temperature",
+    "WB Red": "measured_wb_red",
+    "WB Green": "measured_wb_green",
+    "WB Blue": "measured_wb_blue",
     "Highlight Tone": "highlight_tone",
     "Shadow Tone": "shadow_tone",
     "Saturation": "color",
@@ -235,6 +239,50 @@ def read_image_exif(*, image_path: str) -> image_dataclasses.ImageExifData:
     return image_dataclasses.ImageExifData(**metadata)
 
 
+_MEASURED_CUSTOM_WHITE_BALANCES = frozenset({"Custom", "Custom2", "Custom3"})
+
+
+def white_balance_values_from_exif(
+    *, exif: image_dataclasses.ImageExifData, sensor: str
+) -> tuple[str, int, int]:
+    """
+    Resolve the recipe's white balance and its red/blue shift from EXIF.
+
+    Most modes pass through with the recorded fine-tune shift. A measured Custom
+    mode has no portable value on its own: when the sensor has a conversion and
+    the measured levels are present it becomes a Kelvin + shift recipe, and
+    otherwise it raises so the import skips the image.
+
+    :raises recipe_values.InvalidWhiteBalance: A measured Custom mode with no
+        usable conversion, or a mode the decoder does not know.
+    """
+    red, blue = recipe_values.white_balance_fine_tune_from_exif(
+        white_balance_fine_tune=exif.white_balance_fine_tune
+    )
+    if exif.white_balance in _MEASURED_CUSTOM_WHITE_BALANCES:
+        recipe = _convert_measured_custom(exif=exif, sensor=sensor, fine_tune=(red, blue))
+        return f"{recipe.kelvin}K", recipe.red_shift, recipe.blue_shift
+    white_balance = recipe_values.white_balance_from_exif(
+        white_balance=exif.white_balance, color_temperature=exif.color_temperature
+    )
+    return white_balance, red, blue
+
+
+def _convert_measured_custom(
+    *, exif: image_dataclasses.ImageExifData, sensor: str, fine_tune: tuple[int, int]
+) -> custom_wb.CustomWbRecipe:
+    # A Custom WB is convertible only when this sensor has a measured conversion
+    # and the image carries the WB levels (older sensors keep them in the RAF, so
+    # a JPEG has none); without both it stays unrepresentable and is skipped.
+    conversion = custom_wb.get_custom_wb_conversion(sensor)
+    measured = custom_wb.white_point_from_levels(
+        red=exif.measured_wb_red, green=exif.measured_wb_green, blue=exif.measured_wb_blue
+    )
+    if conversion is None or measured is None:
+        raise recipe_values.InvalidWhiteBalance(exif.white_balance)
+    return conversion.convert(measured=measured, fine_tune=fine_tune)
+
+
 def exif_to_recipe(*, exif: image_dataclasses.ImageExifData) -> image_dataclasses.FujifilmRecipeData:
     """
     Convert an ImageExifData instance to a FujifilmRecipeData.
@@ -243,13 +291,13 @@ def exif_to_recipe(*, exif: image_dataclasses.ImageExifData) -> image_dataclasse
     is_mono = film_simulation in recipe_constants.MONOCHROMATIC_FILM_SIMULATIONS
     d_range_priority = recipe_values.d_range_priority_from_exif(d_range_priority=exif.d_range_priority, d_range_priority_auto=exif.d_range_priority_auto)
     drp_active = d_range_priority.value != "Off"
-    wb_red, wb_blue = recipe_values.white_balance_fine_tune_from_exif(white_balance_fine_tune=exif.white_balance_fine_tune)
     grain_roughness = exif.grain_effect_roughness
     # Resolve sensor from the EXIF "Camera Model Name" field. Unknown models
     # (third-party converters, very new releases, manually edited EXIF) leave
     # sensors empty rather than failing the import.
     sensor_name = camera_constants.CAMERA_TO_SENSOR.get(exif.camera_model, "")
     sensors: tuple[str, ...] = (sensor_name,) if sensor_name else ()
+    white_balance, wb_red, wb_blue = white_balance_values_from_exif(exif=exif, sensor=sensor_name)
     return recipe_normalization.normalize_recipe_data(
         image_dataclasses.FujifilmRecipeData(
             film_simulation=film_simulation,
@@ -257,7 +305,7 @@ def exif_to_recipe(*, exif: image_dataclasses.ImageExifData) -> image_dataclasse
             grain_roughness=grain_roughness,
             color_chrome_effect=recipe_values.color_chrome_effect_from_exif(value=exif.color_chrome_effect).value,
             color_chrome_fx_blue=recipe_values.color_chrome_fx_blue_from_exif(value=exif.color_chrome_fx_blue).value,
-            white_balance=recipe_values.white_balance_from_exif(white_balance=exif.white_balance, color_temperature=exif.color_temperature),
+            white_balance=white_balance,
             white_balance_red=wb_red,
             white_balance_blue=wb_blue,
             sharpness=recipe_values.sharpness_from_exif(sharpness=exif.sharpness),

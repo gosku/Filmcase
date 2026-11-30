@@ -3,16 +3,19 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+import attrs
 import pytest
 
 from src.data import models
 from src.domain.images import events
 from src.domain.images.dataclasses import ImageExifData
 from src.domain.images.operations import NoFilmSimulationError, process_image
+from src.domain.images.queries import read_image_exif
 from src.domain.recipes.validation import InvalidFujifilmRecipeData
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "fixtures" / "images"
 FIXTURE_IMAGE = str(FIXTURES_DIR / "XS107114.JPG")
+XT5_CUSTOM_WB_IMAGE = str(FIXTURES_DIR / "xt5_custom2_wb.jpg")
 RECIPE_FIXTURES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "fixtures" / "recipe"
 
 
@@ -132,6 +135,27 @@ class TestProcessImagePersistence:
         assert created_events[0]["taken_at"] == "2025-12-31T12:23:57+11:00"
         assert created_events[0]["image_id"] == image.pk
 
+    def test_persists_measured_custom_wb_levels(self):
+        # No fixture JPEG carries the measured levels (older bodies keep them in
+        # the RAF only), so the real EXIF is read and the levels are evolved onto
+        # it. This checks the raw levels are stored on import, independent of the
+        # Custom WB conversion, which only runs for Custom modes.
+        metadata = attrs.evolve(
+            read_image_exif(image_path=FIXTURE_IMAGE),
+            measured_wb_red="556",
+            measured_wb_green="302",
+            measured_wb_blue="544",
+        )
+
+        with patch("src.domain.images.queries.read_image_exif", return_value=metadata):
+            image = process_image(image_path=FIXTURE_IMAGE)
+
+        exif = image.fujifilm_exif
+        assert exif is not None
+        assert exif.measured_wb_red == "556"
+        assert exif.measured_wb_green == "302"
+        assert exif.measured_wb_blue == "544"
+
     def test_updates_existing_record(self, captured_logs):
         image1 = process_image(image_path=FIXTURE_IMAGE)
         image2 = process_image(image_path=FIXTURE_IMAGE)
@@ -149,6 +173,36 @@ class TestProcessImagePersistence:
         assert updated_events[0]["filename"] == "XS107114.JPG"
         assert updated_events[0]["film_simulation"] == "Classic Negative"
         assert updated_events[0]["taken_at"] == "2025-12-31T12:23:57+11:00"
+
+
+@pytest.mark.django_db
+class TestProcessImageMeasuredCustomWb:
+    """A real X-Trans V Custom white balance recipifies end to end on import.
+
+    An X-T5 Custom2 frame with measured levels 713/302/353 shot at Red +6,
+    Blue -8. The X-Trans V conversion snaps the measured white point to 5000K on
+    the sensor's locus and recovers the dialled shift, so the import produces a
+    portable Kelvin recipe where older bodies would skip the image.
+    """
+
+    def test_converts_the_measurement_to_a_kelvin_recipe(self):
+        image = process_image(image_path=XT5_CUSTOM_WB_IMAGE)
+
+        assert image.camera_model == "X-T5"
+
+        # The raw measurement is stored so the recipe can be re-derived later.
+        exif = image.fujifilm_exif
+        assert exif is not None
+        assert exif.measured_wb_red == "713"
+        assert exif.measured_wb_green == "302"
+        assert exif.measured_wb_blue == "353"
+
+        recipe = image.fujifilm_recipe
+        assert recipe is not None
+        assert recipe.film_simulation == "Classic Chrome"
+        assert recipe.white_balance == "5000K"
+        assert recipe.white_balance_red == 6
+        assert recipe.white_balance_blue == -8
 
 
 @pytest.mark.django_db

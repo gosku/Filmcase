@@ -20,10 +20,10 @@ class TestProcessImagesCommand:
     def test_processes_all_images_in_folder(self, capsys, captured_logs):
         call_command("process_images", str(FIXTURES_DIR))
 
-        assert models.Image.objects.count() == 6
+        assert models.Image.objects.count() == 7
 
         captured = capsys.readouterr()
-        assert "Successfully enqueued 7 tasks." in captured.out
+        assert "Successfully enqueued 8 tasks." in captured.out
 
         # Verify task lifecycle events: enqueued, started, completed for each image
         enqueued = [e for e in captured_logs if e.get("event_type") == events.TASK_IMAGE_ENQUEUED]
@@ -31,10 +31,10 @@ class TestProcessImagesCommand:
         completed = [e for e in captured_logs if e.get("event_type") == events.TASK_IMAGE_COMPLETED]
         created = [e for e in captured_logs if e.get("event_type") == events.RECIPE_IMAGE_CREATED]
 
-        assert len(enqueued) == 7
-        assert len(started) == 7
-        assert len(completed) == 6
-        assert len(created) == 6
+        assert len(enqueued) == 8
+        assert len(started) == 8
+        assert len(completed) == 7
+        assert len(created) == 7
 
 
 @pytest.mark.django_db
@@ -43,9 +43,9 @@ class TestProcessImagesCommandSync:
         with override_settings(USE_ASYNC_TASKS=False):
             call_command("process_images", str(FIXTURES_DIR))
 
-        assert models.Image.objects.count() == 6
+        assert models.Image.objects.count() == 7
         captured = capsys.readouterr()
-        assert "Successfully processed 6 of 7 images." in captured.out
+        assert "Successfully processed 7 of 8 images." in captured.out
 
 
 @pytest.mark.django_db

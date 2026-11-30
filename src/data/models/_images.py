@@ -20,6 +20,13 @@ class FujifilmExif(models.Model):
     white_balance = models.CharField(max_length=100, blank=True, default="")
     white_balance_fine_tune = models.CharField(max_length=200, blank=True, default="")
     color_temperature = models.CharField(max_length=50, blank=True, default="")
+    # Measured Custom WB channel levels (raw WBRed / WBGreen / WBBlue EXIF tags).
+    # X-Processor 5 bodies write these into every JPEG; older sensors keep them
+    # in the RAF only, so they stay blank there. They are the input to converting
+    # a measured Custom white balance into a Kelvin + shift recipe on import.
+    measured_wb_red = models.CharField(max_length=50, blank=True, default="")
+    measured_wb_green = models.CharField(max_length=50, blank=True, default="")
+    measured_wb_blue = models.CharField(max_length=50, blank=True, default="")
     highlight_tone = models.CharField(max_length=100, blank=True, default="")
     shadow_tone = models.CharField(max_length=100, blank=True, default="")
     color = models.CharField(max_length=100, blank=True, default="")

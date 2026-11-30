@@ -86,6 +86,11 @@ class ImageExifData:
     white_balance: str = ""
     white_balance_fine_tune: str = ""
     color_temperature: str = ""
+    # Measured Custom WB channel levels (raw WBRed / WBGreen / WBBlue tags).
+    # Present on X-Processor 5 JPEGs; blank on older sensors (RAF-only there).
+    measured_wb_red: str = ""
+    measured_wb_green: str = ""
+    measured_wb_blue: str = ""
     highlight_tone: str = ""
     shadow_tone: str = ""
     color: str = ""
