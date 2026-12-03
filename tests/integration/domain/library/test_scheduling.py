@@ -20,6 +20,7 @@ class TestReconcilePeriodicSyncSchedule:
         assert task.enabled is True
         assert task.interval.every == 15
         assert task.task == "library.periodic_sync"
+        assert task.queue == "process-image"
 
     def test_disables_the_task_when_interval_is_zero(self) -> None:
         scheduling.reconcile_periodic_sync_schedule(interval_minutes=15)

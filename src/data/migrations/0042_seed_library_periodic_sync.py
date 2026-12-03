@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from django.db import migrations
 
 # These mirror constants defined elsewhere, repeated here because a migration must
@@ -38,6 +40,11 @@ def _seed_periodic_sync(apps, schema_editor):
             "task": _TASK_NAME,
             "interval": schedule,
             "enabled": True,
+            # Pin the task to the image-processing queue the worker consumes. Beat
+            # dispatches by name and may not have the task imported, so it cannot
+            # fall back to the queue declared on the task; without this the message
+            # would land on the default queue that nothing consumes.
+            "queue": settings.PROCESS_IMAGE_QUEUE,
         },
     )
 

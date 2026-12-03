@@ -9,6 +9,8 @@ updates it rather than creating it.
 """
 from __future__ import annotations
 
+from django.conf import settings
+
 from django_celery_beat.models import IntervalSchedule, PeriodicTask
 
 from src.domain.library import events
@@ -43,18 +45,25 @@ def reconcile_periodic_sync_schedule(*, interval_minutes: int) -> None:
     else:
         schedule = _interval_schedule(minutes=_DISABLED_PLACEHOLDER_MINUTES)
 
+    # Pin the task to the queue the worker consumes. Beat dispatches by name and may
+    # not have the task imported, so it cannot fall back to the queue declared on the
+    # task; without this the message would land on the default queue nothing consumes.
+    queue = settings.PROCESS_IMAGE_QUEUE
+
     if task is None:
         PeriodicTask.objects.create(
             name=_SCHEDULE_NAME,
             task=_TASK_NAME,
             interval=schedule,
             enabled=enabled,
+            queue=queue,
         )
     else:
         task.task = _TASK_NAME
         task.interval = schedule
         task.enabled = enabled
-        task.save(update_fields=["task", "interval", "enabled"])
+        task.queue = queue
+        task.save(update_fields=["task", "interval", "enabled", "queue"])
 
     events.publish_event(
         event_type=events.LIBRARY_SYNC_SCHEDULE_UPDATED,
