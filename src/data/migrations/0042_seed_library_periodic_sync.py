@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.conf import settings
 
 from django.db import migrations
@@ -20,7 +22,7 @@ _SCHEDULE_NAME = "library-periodic-sync"
 _DEFAULT_INTERVAL_MINUTES = 60
 
 
-def _seed_periodic_sync(apps, schema_editor):
+def _seed_periodic_sync(apps: Any, schema_editor: Any) -> None:
     """
     Create the single interval-scheduled library sync task if it is absent.
 
@@ -49,7 +51,7 @@ def _seed_periodic_sync(apps, schema_editor):
     )
 
 
-def _remove_periodic_sync(apps, schema_editor):
+def _remove_periodic_sync(apps: Any, schema_editor: Any) -> None:
     periodic_task = apps.get_model("django_celery_beat", "PeriodicTask")
     periodic_task.objects.filter(name=_SCHEDULE_NAME).delete()
 
