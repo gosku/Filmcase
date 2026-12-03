@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
     "constance",
+    "django_celery_beat",
     "src.data",
     "src.interfaces",
 ]
