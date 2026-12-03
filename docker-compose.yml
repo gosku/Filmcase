@@ -22,6 +22,7 @@ x-filmcase-env: &filmcase-env
   FILMCASE_WEB_THREADS: ${FILMCASE_WEB_THREADS:-4}
   FILMCASE_WORKER_CONCURRENCY: ${FILMCASE_WORKER_CONCURRENCY:-8}
   SYNC_IMAGE_BATCH_SIZE: ${SYNC_IMAGE_BATCH_SIZE:-100}
+  LIBRARY_SYNC_INTERVAL_MINUTES: ${LIBRARY_SYNC_INTERVAL_MINUTES:-60}
   CAMERA_TRANSPORT: ${CAMERA_TRANSPORT:-browser}
   CAMERA_USB_TIMEOUT_MS: ${CAMERA_USB_TIMEOUT_MS:-1500}
   DB_ENGINE: django.db.backends.postgresql
@@ -94,6 +95,24 @@ services:
     image: filmcase:latest
     restart: unless-stopped
     command: ["worker"]
+    environment: *filmcase-env
+    volumes: *filmcase-volumes
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  # Beat enqueues the periodic library sync; a worker runs it. A single beat process only, or
+  # the schedule fires more than once. It depends on web so the migration that seeds the
+  # schedule has run before beat reads it.
+  celery_beat:
+    build: .
+    image: filmcase:latest
+    restart: unless-stopped
+    command: ["beat"]
     environment: *filmcase-env
     volumes: *filmcase-volumes
     depends_on:
