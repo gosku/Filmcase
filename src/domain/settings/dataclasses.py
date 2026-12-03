@@ -13,8 +13,12 @@ class AppSettings:
     lower snake case; ``thumbnail_widths`` is held as a tuple here even though
     constance stores it as a comma-separated string, and
     ``library_ignored_directory_prefixes`` likewise.
+
+    ``show_advanced_settings`` is a presentation preference rather than a tuning
+    value: when false the Preferences page hides the rarely-used settings.
     """
 
+    show_advanced_settings: bool
     camera_transport: str
     camera_verify_writes: bool
     camera_post_read_delay_s: float

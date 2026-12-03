@@ -203,7 +203,13 @@ CONSTANCE_DATABASE_CACHE_BACKEND = None
 # to a tuple by src.domain.settings.queries.get_thumbnail_widths.
 _THUMBNAIL_WIDTHS_DEFAULT = ",".join(str(width) for width in THUMBNAIL_WIDTHS)
 
+# Seeded as a Django setting like every other constance key so its default has a
+# single source of truth; the Preferences page hides the advanced settings while
+# this is off.
+SHOW_ADVANCED_SETTINGS = False
+
 CONSTANCE_CONFIG: dict[str, tuple[object, str, type]] = {
+    "SHOW_ADVANCED_SETTINGS": (SHOW_ADVANCED_SETTINGS, "Show the advanced, rarely-changed settings on the Preferences page. When off, only the commonly-used settings are shown.", bool),
     "CAMERA_TRANSPORT": (CAMERA_TRANSPORT, "Which machine drives the camera: 'server' (attached to the Filmcase host, PyUSB) or 'browser' (attached to your machine, WebUSB). Browser mode needs an HTTPS or localhost page on a Chromium browser; server mode needs the camera plugged into the host.", str),
     "CAMERA_VERIFY_WRITES": (CAMERA_VERIFY_WRITES, "Read each recipe value back after writing it to the camera to confirm it landed.", bool),
     "CAMERA_POST_READ_DELAY_S": (CAMERA_POST_READ_DELAY_S, "Pause in seconds after each property read from the camera.", float),
@@ -266,6 +272,33 @@ CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[str, ...]] = {
         "CAMERA_RESTORE_TIMEOUT_MS",
     ),
 }
+
+# The settings that are hidden on the Preferences page unless SHOW_ADVANCED_SETTINGS
+# is on. The keys not listed here (and not SHOW_ADVANCED_SETTINGS itself) are the
+# first-class settings that always show.
+CONSTANCE_ADVANCED_SETTINGS: frozenset[str] = frozenset(
+    {
+        "RECIPE_EXPLORER_PAGE_SIZE",
+        "RECIPE_CARD_APERTURE_SCRIM_TOP_OPACITY",
+        "RECIPE_CARD_APERTURE_SCRIM_BOTTOM_OPACITY",
+        "RECIPE_SIMILARITY_IDENTITY_WEIGHT",
+        "RECIPE_SIMILARITY_EXTRAS_WEIGHT",
+        "GALLERY_PAGE_SIZE",
+        "LIBRARY_PRUNE_GUARD_FRACTION",
+        "LIBRARY_PRUNE_GUARD_MIN_IMAGES",
+        "SYNC_IMAGE_BATCH_SIZE",
+        "CAMERA_VERIFY_WRITES",
+        "CAMERA_POST_READ_DELAY_S",
+        "CAMERA_PRE_WRITE_DELAY_S",
+        "CAMERA_POST_WRITE_DELAY_S",
+        "CAMERA_POST_CURSOR_DELAY_S",
+        "CAMERA_INTER_SLOT_DELAY_S",
+        "CAMERA_MAX_RETRIES",
+        "CAMERA_RETRY_BACKOFF_S",
+        "CAMERA_USB_TIMEOUT_MS",
+        "CAMERA_RESTORE_TIMEOUT_MS",
+    }
+)
 
 # Logging
 LOG_DIR = BASE_DIR / "logs"

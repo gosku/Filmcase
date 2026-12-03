@@ -45,6 +45,11 @@ def directory_name_is_ignored(*, name: str, prefixes: Iterable[str]) -> bool:
     return name.startswith(tuple(prefixes))
 
 
+def get_show_advanced_settings() -> bool:
+    value: bool = config.SHOW_ADVANCED_SETTINGS
+    return value
+
+
 def get_camera_transport() -> str:
     value: str = config.CAMERA_TRANSPORT
     return value
@@ -175,6 +180,7 @@ def get_app_settings() -> AppSettings:
     Read every dynamic setting into a single typed ``AppSettings`` value.
     """
     return AppSettings(
+        show_advanced_settings=get_show_advanced_settings(),
         camera_transport=get_camera_transport(),
         camera_verify_writes=get_camera_verify_writes(),
         camera_post_read_delay_s=get_camera_post_read_delay_s(),
