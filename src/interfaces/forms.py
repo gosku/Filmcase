@@ -181,6 +181,8 @@ class Preferences(forms.Form):
     single source of truth.
     """
 
+    # Presentation
+    show_advanced_settings = forms.BooleanField(required=False)
     # Camera
     camera_transport = forms.ChoiceField(choices=_TRANSPORT_CHOICES)
     camera_verify_writes = forms.BooleanField(required=False)
@@ -225,6 +227,7 @@ class Preferences(forms.Form):
         Build the initial form data from the current settings values.
         """
         return {
+            "show_advanced_settings": values.show_advanced_settings,
             "camera_transport": values.camera_transport,
             "camera_verify_writes": values.camera_verify_writes,
             "camera_post_read_delay_s": values.camera_post_read_delay_s,
@@ -283,6 +286,7 @@ class Preferences(forms.Form):
         """
         data = self.cleaned_data
         return AppSettings(
+            show_advanced_settings=data["show_advanced_settings"],
             camera_transport=data["camera_transport"],
             camera_verify_writes=data["camera_verify_writes"],
             camera_post_read_delay_s=data["camera_post_read_delay_s"],

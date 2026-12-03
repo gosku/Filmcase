@@ -18,6 +18,31 @@
     .banner--ok { background: #dcfce7; color: #15803d; }
     .banner--error { background: #fee2e2; color: #b91c1c; }
 
+    .advanced-toggle {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 0.9rem;
+      margin-bottom: 1.75rem;
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+    }
+    .advanced-toggle label {
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--color-text-primary);
+      cursor: pointer;
+    }
+    .advanced-toggle input[type="checkbox"] { width: 1rem; height: 1rem; cursor: pointer; }
+    .advanced-toggle .field__help { flex-basis: 100%; margin: 0.25rem 0 0; max-width: 40rem; }
+
+    /* Advanced settings are present in the DOM so they are always submitted, but
+       hidden until the viewer opts in. */
+    .preferences-form.is-hiding-advanced .field--advanced,
+    .preferences-form.is-hiding-advanced .fieldset--advanced { display: none; }
+
     .fieldset { margin-bottom: 2rem; }
     .section-title {
       font-size: 1rem;
@@ -128,25 +153,35 @@
       <div class="banner {% if thumbnail_banner.is_error %}banner--error{% else %}banner--ok{% endif %}">{{ thumbnail_banner.message }}</div>
     {% endif %}
 
-    <form method="post" action="{% url 'app-settings' %}" novalidate>
+    <form method="post" action="{% url 'app-settings' %}" novalidate
+          class="preferences-form{% if not show_advanced %} is-hiding-advanced{% endif %}" data-preferences-form>
       {% csrf_token %}
 
       {% if form.non_field_errors %}
         <div class="banner banner--error">{{ form.non_field_errors }}</div>
       {% endif %}
 
+      <div class="advanced-toggle">
+        {{ form.show_advanced_settings }}
+        <label for="{{ form.show_advanced_settings.id_for_label }}">Show advanced settings</label>
+        <p class="field__help">
+          Off by default. The commonly-used settings are always shown; turning this on reveals the
+          rarely-changed ones. Save to keep your choice.
+        </p>
+      </div>
+
       {% for fieldset in fieldsets %}
-        <section class="fieldset">
+        <section class="fieldset{% if fieldset.is_fully_advanced %} fieldset--advanced{% endif %}">
           <h2 class="section-title">{{ fieldset.title }}</h2>
           {% for field in fieldset.fields %}
-            <div class="field{% if field.errors %} field--error{% endif %}">
-              <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="field{% if field.is_advanced %} field--advanced{% endif %}{% if field.bound.errors %} field--error{% endif %}">
+              <label class="field__label" for="{{ field.bound.id_for_label }}">{{ field.bound.label }}</label>
               <div class="field__control">
-                {{ field }}
-                {% if field.help_text %}
-                  <p class="field__help">{{ field.help_text }}</p>
+                {{ field.bound }}
+                {% if field.bound.help_text %}
+                  <p class="field__help">{{ field.bound.help_text }}</p>
                 {% endif %}
-                {% for error in field.errors %}
+                {% for error in field.bound.errors %}
                   <p class="field__error">{{ error }}</p>
                 {% endfor %}
               </div>
@@ -176,4 +211,19 @@
       {% csrf_token %}
     </form>
   </div>
+
+  <script>
+    // Reveal or hide the advanced settings live as the toggle changes, so the
+    // viewer sees the effect before saving. The stored value sets the initial
+    // state server-side; saving persists a new default.
+    (function () {
+      var form = document.querySelector("[data-preferences-form]");
+      if (!form) { return; }
+      var toggle = form.querySelector("#id_show_advanced_settings");
+      if (!toggle) { return; }
+      toggle.addEventListener("change", function () {
+        form.classList.toggle("is-hiding-advanced", !toggle.checked);
+      });
+    })();
+  </script>
 {% endblock %}

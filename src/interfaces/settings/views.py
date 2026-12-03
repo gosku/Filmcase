@@ -58,6 +58,7 @@ class Preferences(generic.View):
             {
                 "form": form,
                 "fieldsets": self._fieldsets(form),
+                "show_advanced": bool(form["show_advanced_settings"].value()),
                 "saved": saved,
                 "thumbnail_banner": thumbnail_banner,
                 "active_tab": "preferences",
@@ -71,17 +72,25 @@ class Preferences(generic.View):
         ``settings.CONSTANCE_CONFIG_FIELDSETS`` so the page mirrors the rest of
         Filmcase.
 
+        Each field is tagged with whether it is an advanced setting (per
+        ``settings.CONSTANCE_ADVANCED_SETTINGS``) so the template can hide the
+        advanced ones until the viewer opts in. A section whose fields are all
+        advanced is tagged too, so its heading hides along with its fields.
+
         The section that holds ``THUMBNAIL_WIDTHS`` also carries the thumbnail
         action, so the "Generate thumbnails" button renders at the end of that
         section rather than the template hard-coding a section name.
         """
+        advanced_keys = django_settings.CONSTANCE_ADVANCED_SETTINGS
         sections: list[_Fieldset] = []
         for title, keys in django_settings.CONSTANCE_CONFIG_FIELDSETS.items():
+            fields = [_Field(bound=form[key.lower()], is_advanced=key in advanced_keys) for key in keys]
             sections.append(
                 _Fieldset(
                     title=title,
-                    fields=[form[key.lower()] for key in keys],
+                    fields=fields,
                     show_thumbnail_action="THUMBNAIL_WIDTHS" in keys,
+                    is_fully_advanced=all(field.is_advanced for field in fields),
                 )
             )
         return sections
@@ -111,10 +120,17 @@ class GenerateThumbnails(generic.View):
 
 
 @attrs.frozen
+class _Field:
+    bound: BoundField
+    is_advanced: bool
+
+
+@attrs.frozen
 class _Fieldset:
     title: str
-    fields: list[BoundField]
+    fields: list[_Field]
     show_thumbnail_action: bool
+    is_fully_advanced: bool
 
 
 @attrs.frozen
