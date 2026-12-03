@@ -1562,29 +1562,16 @@
     evt.detail.shouldSwap = false; // cancel the DOM swap entirely
   });
 
-  // Rating-first toggle: persists in localStorage, syncs with URL param.
+  // Rating-first toggle. The gallery is rendered with the applied rating_first
+  // (the URL param, or the server's default of 1), so the toggle simply mirrors
+  // that server value and the displayed order, the toggle and the URL always
+  // agree. The stored preference is applied by pinning it onto links that open
+  // the gallery (see _top_nav.html), not by a corrective reload here. Flipping
+  // the toggle stores the new preference (for those links) and re-fetches.
   (function () {
-    var urlParams = new URLSearchParams(window.location.search);
     var hiddenInput = document.getElementById('rating-first-input');
     var toggle = document.getElementById('rating-first-toggle');
-
-    var val;
-    if (urlParams.has('rating_first')) {
-      val = urlParams.get('rating_first');
-    } else {
-      val = localStorage.getItem('ratingFirst') ?? '1';
-      // Reflect current preference in the URL without a new history entry.
-      urlParams.set('rating_first', val);
-      history.replaceState(null, '', '?' + urlParams.toString());
-      // If server rendered with its default (1) but preference is off, re-fetch.
-      if (val !== '1') {
-        hiddenInput.value = val;
-        document.getElementById('filter-form').dispatchEvent(new Event('change'));
-      }
-    }
-    localStorage.setItem('ratingFirst', val);
-    hiddenInput.value = val;
-    toggle.checked = (val === '1');
+    toggle.checked = (hiddenInput.value === '1');
 
     toggle.addEventListener('change', function () {
       var newVal = toggle.checked ? '1' : '0';
