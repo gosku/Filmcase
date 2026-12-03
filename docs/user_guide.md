@@ -103,6 +103,11 @@ automatically; images already in the catalog are skipped, and entries whose file
 disappeared are taken out of the gallery. See
 [Library Sync](library_sync.md) for a full explanation of how the sync works.
 
+On the full and Docker installs Filmcase also re-runs this sync on a schedule, so photos you
+add or remove on disk appear without restarting the app. The interval is on **Settings >
+Preferences > Library** (default 60 minutes; set 0 to turn it off). The lite install has no
+scheduled sync; use the per-folder **Sync now** button there instead.
+
 Two warnings can appear in a folder's **Sync** column:
 
 - **Folder not found on disk.** The folder is registered but is not there, usually because an

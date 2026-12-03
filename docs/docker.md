@@ -1,8 +1,10 @@
 # Running Filmcase in Docker
 
-Runs the **full** stack: PostgreSQL, RabbitMQ, the web server and a Celery worker. Full
-mode rather than lite, because compose supplies the two services that make a manual full
-install awkward, so the parallel import path costs nothing extra to set up here.
+Runs the **full** stack: PostgreSQL, RabbitMQ, the web server, a Celery worker and a Celery
+beat scheduler. Full mode rather than lite, because compose supplies the two services that make
+a manual full install awkward, so the parallel import path costs nothing extra to set up here.
+The beat service re-scans your library folders on a schedule; see
+[the periodic sync setting](#the-periodic-library-sync) below.
 
 The web server is served over **HTTPS** with a self-signed certificate generated on first
 run. That is not decoration: browsers only expose USB, and several other capabilities, to a
@@ -48,6 +50,7 @@ Compose reads `.env` from the same directory. `.env.example` is the template.
 | `FILMCASE_WEB_THREADS`        | `4`                  | Threads per gunicorn process. Simultaneous requests is workers times threads.                                                           |
 | `FILMCASE_WORKER_CONCURRENCY` | `8`                  | Photos processed at once. This is Celery's `--concurrency`, the pool inside one worker, not a count of workers. Each process loads Django and Pillow, so keep it near the core count on a server running other things. |
 | `SYNC_IMAGE_BATCH_SIZE`       | `100`                | Images per dispatch message. Each batch is expanded into one task per image by the worker that receives it, so this governs how quickly a large sync starts, not how many workers can run.                    |
+| `LIBRARY_SYNC_INTERVAL_MINUTES` | `60`               | Starting interval, in minutes, for the automatic library re-scan the beat service runs; `0` turns it off. Changeable later on Settings > Preferences > Library without a restart.                            |
 | `FILMCASE_SECRET_KEY`         | insecure dev default | Django signing key. Generate one before exposing the app.                                                                               |
 | `FILMCASE_DB_PASSWORD`        | `fujifilm_recipes`   | PostgreSQL password, reachable only inside the compose network. Changing it after first start locks the app out of the existing volume. |
 
@@ -229,8 +232,8 @@ keep serving. Only once the build succeeds does compose replace them, so a faile
 costs nothing and leaves the running stack exactly as it was. Downtime is the few seconds of
 recreating the containers, plus however long any new migration takes.
 
-Only `web` and `celery_worker` are replaced, since they are the two built from this
-repository. `db` and `rabbitmq` are untouched, and no data volume is affected by an update.
+Only `web`, `celery_worker` and `celery_beat` are replaced, since they are the ones built from
+this repository. `db` and `rabbitmq` are untouched, and no data volume is affected by an update.
 
 **Do not update while a library sync is running.** Celery acknowledges a task when the
 worker receives it rather than when it finishes, so replacing the worker mid-import drops
@@ -238,6 +241,20 @@ whatever it was holding, which can be several hundred images once prefetching is
 account. Nothing is corrupted or deleted: those files simply were never imported, so the
 next sync finds them missing from the catalog and picks them up. Run one afterwards if you
 are unsure. The Library page shows whether a sync is active.
+
+---
+
+## The periodic library sync
+
+The `celery_beat` service re-scans every registered library folder on a schedule, so photos you
+add or remove on disk reach the gallery without any manual step. It only enqueues the work; the
+`celery_worker` service does the scanning, so beat needs no photo mounts of its own.
+
+Set the starting interval with `LIBRARY_SYNC_INTERVAL_MINUTES` (default 60; `0` disables it), then
+adjust it any time on **Settings > Preferences > Library** without restarting. Keep a single beat
+container: a second one would fire the schedule twice. The schedule itself lives in the database
+(seeded by a migration), so it survives restarts and updates. See
+[library sync](library_sync.md#automatic-periodic-sync) for how the sync behaves.
 
 ---
 

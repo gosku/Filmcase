@@ -47,6 +47,7 @@ Three installation modes are available depending on your needs:
 | **Database**               | SQLite (file, no server)      | PostgreSQL                     | PostgreSQL (container)          |
 | **Broker / worker**        | None                          | RabbitMQ + Celery              | RabbitMQ + Celery (containers)  |
 | **Image processing**       | Sequential (one at a time)    | Parallel (N workers)           | Parallel (N workers)            |
+| **Automatic periodic sync**| No (manual sync only)         | Yes (Celery beat)              | Yes (Celery beat container)     |
 | **OS services to install** | None                          | PostgreSQL, RabbitMQ           | Docker only                     |
 | **Served over**            | HTTP on localhost             | HTTP on localhost              | HTTPS, self-signed certificate  |
 | **Push recipes to camera** | Yes                           | Yes                            | Yes, over WebUSB (Chromium)     |
@@ -102,6 +103,14 @@ make start    # sync library and start the Django development server
 
 The worker must be running before `make start`, because the sync checks for a reachable
 worker before enqueuing tasks and skips the sync if none is found.
+
+For the automatic periodic library sync, also run the beat scheduler in its own terminal:
+
+```bash
+make beat     # start the Celery beat scheduler for the periodic library sync
+```
+
+The interval is set on Settings > Preferences > Library (default 60 minutes; 0 turns it off).
 
 ---
 
