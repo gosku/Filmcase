@@ -28,6 +28,7 @@ def _valid_payload(**overrides: str) -> dict[str, str]:
         "library_prune_guard_fraction": "1.0",
         "library_prune_guard_min_images": "9999999",
         "sync_image_batch_size": "100",
+        "library_sync_interval_minutes": "60",
         "library_ignored_directory_prefixes": ".,@",
     }
     payload.update(overrides)

@@ -143,6 +143,11 @@ LIBRARY_IGNORED_DIRECTORY_PREFIXES: str = env.str(
     "LIBRARY_IGNORED_DIRECTORY_PREFIXES", default=".,@,#,$,System Volume Information,__MACOSX"
 )
 
+# How often, in minutes, every library folder is automatically re-scanned to pick up files added or
+# removed on disk. 0 disables the automatic sync. This drives the Celery beat schedule, so it only
+# has an effect on the full-stack / Docker install; the lite / SQLite install runs no beat process.
+LIBRARY_SYNC_INTERVAL_MINUTES: int = env.int("LIBRARY_SYNC_INTERVAL_MINUTES", default=60)
+
 
 TEMPLATES = [
     {
@@ -222,6 +227,7 @@ CONSTANCE_CONFIG: dict[str, tuple[object, str, type]] = {
     "LIBRARY_PRUNE_GUARD_FRACTION": (LIBRARY_PRUNE_GUARD_FRACTION, "A sync that finds more than this share (0-1) of a folder's images missing reports the removal instead of applying it, guarding against an unmounted drive. 1.0 disables the guard.", float),
     "LIBRARY_PRUNE_GUARD_MIN_IMAGES": (LIBRARY_PRUNE_GUARD_MIN_IMAGES, "The prune guard only engages once at least this many images are missing (paired with the fraction above; both must be exceeded). A very high value disables the guard.", int),
     "SYNC_IMAGE_BATCH_SIZE": (SYNC_IMAGE_BATCH_SIZE, "How many images are handed to the worker per batch during a library sync.", int),
+    "LIBRARY_SYNC_INTERVAL_MINUTES": (LIBRARY_SYNC_INTERVAL_MINUTES, "Minutes between automatic re-scans of every library folder to pick up files added or removed on disk; 0 disables it. Requires the full-stack / Docker install, which runs the Celery beat scheduler; it has no effect on the lite / SQLite install.", int),
     "LIBRARY_IGNORED_DIRECTORY_PREFIXES": (LIBRARY_IGNORED_DIRECTORY_PREFIXES, "Comma-separated directory-name prefixes to skip during a scan and in the folder browser. A directory whose name starts with any of these is not descended into, so nothing inside it is imported or recorded as ignored (e.g. Synology '@eaDir', Windows '$RECYCLE.BIN'). The match is a plain prefix, so '@' also hides a folder named '@work'.", str),
 }
 
@@ -243,6 +249,7 @@ CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[str, ...]] = {
         "LIBRARY_PRUNE_GUARD_FRACTION",
         "LIBRARY_PRUNE_GUARD_MIN_IMAGES",
         "SYNC_IMAGE_BATCH_SIZE",
+        "LIBRARY_SYNC_INTERVAL_MINUTES",
         "LIBRARY_IGNORED_DIRECTORY_PREFIXES",
     ),
     "Camera": (

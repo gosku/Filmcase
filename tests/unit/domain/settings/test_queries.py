@@ -30,6 +30,7 @@ _ALL_VALUES = {
     "LIBRARY_PRUNE_GUARD_FRACTION": 0.5,
     "LIBRARY_PRUNE_GUARD_MIN_IMAGES": 20,
     "SYNC_IMAGE_BATCH_SIZE": 50,
+    "LIBRARY_SYNC_INTERVAL_MINUTES": 90,
     "LIBRARY_IGNORED_DIRECTORY_PREFIXES": ".,@",
 }
 
@@ -105,6 +106,15 @@ class TestGetLibraryIgnoredDirectoryPrefixes:
             assert queries.get_library_ignored_directory_prefixes() == (".", "@", "#")
 
 
+class TestGetLibrarySyncIntervalMinutes:
+    def test_returns_the_stored_value(self) -> None:
+        with patch(
+            "src.domain.settings.queries.config",
+            _fake_config(LIBRARY_SYNC_INTERVAL_MINUTES=120),
+        ):
+            assert queries.get_library_sync_interval_minutes() == 120
+
+
 class TestGetCameraTransport:
     def test_returns_the_stored_value(self) -> None:
         with patch("src.domain.settings.queries.config", _fake_config(CAMERA_TRANSPORT="browser")):
@@ -149,5 +159,6 @@ class TestGetAppSettings:
             library_prune_guard_fraction=0.5,
             library_prune_guard_min_images=20,
             sync_image_batch_size=50,
+            library_sync_interval_minutes=90,
             library_ignored_directory_prefixes=(".", "@"),
         )

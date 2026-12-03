@@ -160,6 +160,11 @@ def get_sync_image_batch_size() -> int:
     return value
 
 
+def get_library_sync_interval_minutes() -> int:
+    value: int = config.LIBRARY_SYNC_INTERVAL_MINUTES
+    return value
+
+
 def get_library_ignored_directory_prefixes() -> tuple[str, ...]:
     raw: str = config.LIBRARY_IGNORED_DIRECTORY_PREFIXES
     return _parse_prefixes(raw)
@@ -193,5 +198,6 @@ def get_app_settings() -> AppSettings:
         library_prune_guard_fraction=get_library_prune_guard_fraction(),
         library_prune_guard_min_images=get_library_prune_guard_min_images(),
         sync_image_batch_size=get_sync_image_batch_size(),
+        library_sync_interval_minutes=get_library_sync_interval_minutes(),
         library_ignored_directory_prefixes=get_library_ignored_directory_prefixes(),
     )
