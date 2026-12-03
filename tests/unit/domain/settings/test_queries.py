@@ -7,6 +7,7 @@ from src.domain.settings.dataclasses import AppSettings
 # Every constance key set to a distinct value, so a getter reading the wrong key
 # is caught. THUMBNAIL_WIDTHS is the comma-separated string constance stores.
 _ALL_VALUES = {
+    "SHOW_ADVANCED_SETTINGS": True,
     "CAMERA_TRANSPORT": "browser",
     "CAMERA_VERIFY_WRITES": True,
     "CAMERA_POST_READ_DELAY_S": 0.11,
@@ -130,12 +131,19 @@ class TestGetCameraRestoreTimeoutMs:
             assert queries.get_camera_restore_timeout_ms() == 20000
 
 
+class TestGetShowAdvancedSettings:
+    def test_returns_the_stored_flag(self) -> None:
+        with patch("src.domain.settings.queries.config", _fake_config(SHOW_ADVANCED_SETTINGS=False)):
+            assert queries.get_show_advanced_settings() is False
+
+
 class TestGetAppSettings:
     def test_assembles_every_setting_into_the_dataclass(self) -> None:
         with patch("src.domain.settings.queries.config", _fake_config()):
             result = queries.get_app_settings()
 
         assert result == AppSettings(
+            show_advanced_settings=True,
             camera_transport="browser",
             camera_verify_writes=True,
             camera_post_read_delay_s=0.11,

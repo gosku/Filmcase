@@ -33,6 +33,7 @@ def update_app_settings(*, values: AppSettings) -> None:
     """
     Persist every dynamic setting to the database-backed store.
     """
+    config.SHOW_ADVANCED_SETTINGS = values.show_advanced_settings
     config.CAMERA_TRANSPORT = values.camera_transport
     config.CAMERA_VERIFY_WRITES = values.camera_verify_writes
     config.CAMERA_POST_READ_DELAY_S = values.camera_post_read_delay_s
@@ -61,6 +62,7 @@ def update_app_settings(*, values: AppSettings) -> None:
 
     events.publish_event(
         event_type=events.APP_SETTINGS_UPDATED,
+        show_advanced_settings=values.show_advanced_settings,
         camera_transport=values.camera_transport,
         camera_verify_writes=values.camera_verify_writes,
         camera_post_read_delay_s=values.camera_post_read_delay_s,

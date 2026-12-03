@@ -4,6 +4,7 @@ from src.domain.settings import operations, queries
 from src.domain.settings.dataclasses import AppSettings
 
 SAMPLE = AppSettings(
+    show_advanced_settings=True,
     camera_transport="browser",
     camera_verify_writes=True,
     camera_post_read_delay_s=0.11,

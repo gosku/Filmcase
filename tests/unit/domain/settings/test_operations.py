@@ -4,6 +4,7 @@ from src.domain.settings import events, operations
 from src.domain.settings.dataclasses import AppSettings
 
 SAMPLE = AppSettings(
+    show_advanced_settings=True,
     camera_transport="browser",
     camera_verify_writes=True,
     camera_post_read_delay_s=0.11,
@@ -54,6 +55,7 @@ class TestUpdateAppSettings:
         with patch("src.domain.settings.operations.config", fake_config):
             operations.update_app_settings(values=SAMPLE)
 
+        assert fake_config.SHOW_ADVANCED_SETTINGS is True
         assert fake_config.CAMERA_TRANSPORT == "browser"
         assert fake_config.IMAGE_MAX_RATING == 7
         assert fake_config.CAMERA_MAX_RETRIES == 4
@@ -67,6 +69,7 @@ class TestUpdateAppSettings:
 
         updated = [e for e in captured_logs if e.get("event_type") == events.APP_SETTINGS_UPDATED]
         assert len(updated) == 1
+        assert updated[0]["show_advanced_settings"] is True
         assert updated[0]["image_max_rating"] == 7
         assert updated[0]["camera_transport"] == "browser"
         # thumbnail_widths is logged as the serialized string, not the tuple.

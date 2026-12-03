@@ -89,3 +89,29 @@ class TestSavingPreferences:
 
         assert response.status_code == 200
         assert "whole numbers" in response.content.decode()
+
+
+class TestAdvancedSettingsVisibility:
+    def test_get_offers_the_advanced_toggle(self, client) -> None:
+        body = client.get(URL).content.decode()
+
+        assert "Show advanced settings" in body
+        assert 'name="show_advanced_settings"' in body
+
+    def test_advanced_settings_are_hidden_by_default(self, client) -> None:
+        body = client.get(URL).content.decode()
+
+        # The form opts into hiding, and the advanced rows are tagged so the CSS
+        # can hide them. An advanced setting (a camera delay) carries the tag.
+        assert 'class="preferences-form is-hiding-advanced"' in body
+        assert "field--advanced" in body
+
+    @pytest.mark.django_db
+    def test_enabling_the_toggle_persists_and_reveals_the_advanced_settings(self, client) -> None:
+        response = client.post(URL, data=_valid_payload(show_advanced_settings="on"))
+
+        assert response.status_code == 200
+        assert settings_queries.get_show_advanced_settings() is True
+        # With the flag on, the form no longer carries the hiding class (the
+        # bare substring still appears in the CSS rule, so match the attribute).
+        assert "preferences-form is-hiding-advanced" not in response.content.decode()
