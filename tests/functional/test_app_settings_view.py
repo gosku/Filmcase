@@ -1,3 +1,5 @@
+import pytest
+
 from src.domain.settings import queries as settings_queries
 
 URL = "/settings/preferences/"
@@ -54,6 +56,7 @@ class TestPreferencesPage:
         assert "does not regenerate or clear" in body
 
 
+@pytest.mark.django_db
 class TestSavingPreferences:
     def test_post_persists_the_new_values(self, client) -> None:
         response = client.post(URL, data=_valid_payload(image_max_rating="3", gallery_page_size="48"))
