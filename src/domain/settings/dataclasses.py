@@ -38,4 +38,5 @@ class AppSettings:
     library_prune_guard_fraction: float
     library_prune_guard_min_images: int
     sync_image_batch_size: int
+    library_sync_interval_minutes: int
     library_ignored_directory_prefixes: tuple[str, ...]

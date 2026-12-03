@@ -208,6 +208,7 @@ class Preferences(forms.Form):
     library_prune_guard_fraction = forms.FloatField(validators=_FRACTION)
     library_prune_guard_min_images = forms.IntegerField(validators=_NON_NEGATIVE)
     sync_image_batch_size = forms.IntegerField(validators=_POSITIVE)
+    library_sync_interval_minutes = forms.IntegerField(validators=_NON_NEGATIVE)
     library_ignored_directory_prefixes = forms.CharField(required=False)
 
     def __init__(self, *args: object, **kwargs: object) -> None:
@@ -247,6 +248,7 @@ class Preferences(forms.Form):
             "library_prune_guard_fraction": values.library_prune_guard_fraction,
             "library_prune_guard_min_images": values.library_prune_guard_min_images,
             "sync_image_batch_size": values.sync_image_batch_size,
+            "library_sync_interval_minutes": values.library_sync_interval_minutes,
             "library_ignored_directory_prefixes": ",".join(values.library_ignored_directory_prefixes),
         }
 
@@ -304,6 +306,7 @@ class Preferences(forms.Form):
             library_prune_guard_fraction=data["library_prune_guard_fraction"],
             library_prune_guard_min_images=data["library_prune_guard_min_images"],
             sync_image_batch_size=data["sync_image_batch_size"],
+            library_sync_interval_minutes=data["library_sync_interval_minutes"],
             library_ignored_directory_prefixes=data["library_ignored_directory_prefixes"],
         )
 

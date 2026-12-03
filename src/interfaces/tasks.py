@@ -6,6 +6,7 @@ from django.conf import settings
 
 from src.application.usecases.library.finalize_sync_run import finalize_sync_run_by_id
 from src.application.usecases.library.process_synced_image import process_synced_image
+from src.application.usecases.library.run_periodic_library_sync import run_periodic_library_sync
 from src.application.usecases.library.remove_folder_image import remove_folder_image
 from src.application.usecases.library.run_folder_removal import run_folder_removal
 from src.application.usecases.library.sync_folder import resume_folder_scan
@@ -184,6 +185,22 @@ def remove_folder_image_task(
     """
     remove_folder_image(image_id=image_id, sync_run_id=sync_run_id)
     return f"Removed image {image_id} for sync run {sync_run_id}"
+
+
+@shared_task(name="library.periodic_sync", bind=True, queue=settings.PROCESS_IMAGE_QUEUE)
+def periodic_library_sync_task(self: Any, /, **kwargs: object) -> str:
+    """
+    Celery beat task that re-syncs every library folder on a schedule.
+
+    django-celery-beat fires this on the interval set in Preferences (full-stack /
+    Docker only). It prunes like a manual sync; the mass-removal guard still
+    applies. When no worker is reachable the use case skips the run and records it
+    rather than failing.
+    """
+    result = run_periodic_library_sync()
+    if result is None:
+        return "Periodic library sync skipped: no Celery worker reachable"
+    return f"Periodic library sync scanned {result.folders_scanned} folder(s)"
 
 
 @shared_task(name="domain.generate_thumbnail", bind=True, queue=settings.PROCESS_IMAGE_QUEUE)

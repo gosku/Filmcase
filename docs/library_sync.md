@@ -82,6 +82,25 @@ the gallery. Their files are untouched: widen the folder again and they are impo
 Library page says how many left for this reason, and the safety guard applies, so a drastic
 narrowing is reported rather than applied until you re-run with `--force-prune`.
 
+## Automatic periodic sync
+
+On the full install, Filmcase re-scans every registered folder on a schedule, so files you add
+or remove on disk show up without your having to press anything or restart the app. This is the
+same fan-out as `sync_library`: it starts a run per folder (skipping any folder already
+mid-sync) and prunes with the usual safety guard, so an unmounted drive is reported rather than
+emptied from the gallery.
+
+The interval is set on **Settings > Preferences > Library** as *Library sync interval minutes*.
+The default is 60 minutes; set it to **0 to turn the automatic sync off**. Changes take effect
+without a restart, like the other preferences.
+
+This relies on a Celery **beat** scheduler process (`make beat`, or the `celery_beat` service in
+Docker) in addition to the worker. The **lite install runs no beat process, so it has no
+automatic periodic sync**: keep your catalog current there with the per-folder *Sync now* button
+or by running `sync_library` (for example from `make start` or a cron job you set up yourself).
+See [ADR 024](ADRs/024-periodic-library-sync.md) for why this is scheduled rather than driven by
+filesystem watching.
+
 ## Timestamps shown in the Library page
 
 Each folder row in the Library page shows two timestamps:

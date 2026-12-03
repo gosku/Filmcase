@@ -1,3 +1,5 @@
+import pytest
+
 from src.domain.settings import queries as settings_queries
 
 URL = "/settings/preferences/"
@@ -28,6 +30,7 @@ def _valid_payload(**overrides: str) -> dict[str, str]:
         "library_prune_guard_fraction": "1.0",
         "library_prune_guard_min_images": "9999999",
         "sync_image_batch_size": "100",
+        "library_sync_interval_minutes": "60",
         "library_ignored_directory_prefixes": ".,@",
     }
     payload.update(overrides)
@@ -53,6 +56,7 @@ class TestPreferencesPage:
         assert "does not regenerate or clear" in body
 
 
+@pytest.mark.django_db
 class TestSavingPreferences:
     def test_post_persists_the_new_values(self, client) -> None:
         response = client.post(URL, data=_valid_payload(image_max_rating="3", gallery_page_size="48"))

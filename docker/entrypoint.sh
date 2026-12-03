@@ -6,6 +6,7 @@
 # Usage (as the container command):
 #   web      start gunicorn over HTTPS, after applying migrations
 #   worker   start a Celery worker
+#   beat     start the Celery beat scheduler (drives the periodic library sync)
 #   <other>  run the given command verbatim, as the unprivileged user
 #
 set -euo pipefail
@@ -122,6 +123,15 @@ case "${1:-web}" in
         run_as_app_user celery -A src.config worker \
             --loglevel=info \
             --concurrency="${FILMCASE_WORKER_CONCURRENCY:-8}"
+        ;;
+    beat)
+        log "Starting Celery beat scheduler"
+        # The schedule lives in the database (django-celery-beat), seeded by a migration and
+        # kept in step with the Preferences interval. DatabaseScheduler reads it from there, so
+        # the beat process needs no schedule file of its own.
+        run_as_app_user celery -A src.config beat \
+            --scheduler django_celery_beat.schedulers:DatabaseScheduler \
+            --loglevel=info
         ;;
     *)
         run_as_app_user "$@"

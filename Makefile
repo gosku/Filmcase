@@ -157,6 +157,10 @@ run:
 worker:
 	$(CELERY) -A src.config worker --loglevel=info --concurrency=8
 
+## beat        — start the Celery beat scheduler for periodic library sync (full stack only)
+beat:
+	$(CELERY) -A src.config beat --scheduler django_celery_beat.schedulers:DatabaseScheduler --loglevel=info
+
 ## test        — run the test suite
 test:
 	$(PYTEST)

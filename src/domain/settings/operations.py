@@ -56,6 +56,7 @@ def update_app_settings(*, values: AppSettings) -> None:
     config.LIBRARY_PRUNE_GUARD_FRACTION = values.library_prune_guard_fraction
     config.LIBRARY_PRUNE_GUARD_MIN_IMAGES = values.library_prune_guard_min_images
     config.SYNC_IMAGE_BATCH_SIZE = values.sync_image_batch_size
+    config.LIBRARY_SYNC_INTERVAL_MINUTES = values.library_sync_interval_minutes
     config.LIBRARY_IGNORED_DIRECTORY_PREFIXES = _serialize_prefixes(values.library_ignored_directory_prefixes)
 
     events.publish_event(
@@ -83,5 +84,6 @@ def update_app_settings(*, values: AppSettings) -> None:
         library_prune_guard_fraction=values.library_prune_guard_fraction,
         library_prune_guard_min_images=values.library_prune_guard_min_images,
         sync_image_batch_size=values.sync_image_batch_size,
+        library_sync_interval_minutes=values.library_sync_interval_minutes,
         library_ignored_directory_prefixes=_serialize_prefixes(values.library_ignored_directory_prefixes),
     )
