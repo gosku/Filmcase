@@ -1,4 +1,7 @@
+import attrs
 import pytest
+
+from django_celery_beat.models import PeriodicTask
 
 from src.application.usecases.settings.get_app_settings import get_app_settings
 from src.application.usecases.settings.update_app_settings import update_app_settings
@@ -39,3 +42,15 @@ class TestSettingsUseCases:
         update_app_settings(values=SAMPLE)
 
         assert get_app_settings() == SAMPLE
+
+    def test_saving_reconciles_the_periodic_sync_schedule(self) -> None:
+        update_app_settings(values=attrs.evolve(SAMPLE, library_sync_interval_minutes=25))
+
+        task = PeriodicTask.objects.get(name="library-periodic-sync")
+        assert task.enabled is True
+        assert task.interval.every == 25
+
+    def test_saving_zero_interval_disables_the_schedule(self) -> None:
+        update_app_settings(values=attrs.evolve(SAMPLE, library_sync_interval_minutes=0))
+
+        assert PeriodicTask.objects.get(name="library-periodic-sync").enabled is False
