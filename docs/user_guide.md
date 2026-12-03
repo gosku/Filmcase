@@ -745,3 +745,9 @@ full-height sheets too, so the whole form and its live preview fit the screen.
 The Settings sub-sections (Library, Camera Diagnostics, Preferences, and any added later) move
 into their own **Sections** drawer, opened from a button at the top of the page. The list scales
 as more sections are added, rather than crowding a single row across the top.
+
+On **Settings > Preferences**, the commonly-used settings are shown by default and the rarely-changed
+ones (most of the camera timing and retry values, the recipe-similarity weights, the recipe-card
+scrim opacities, the explorer and gallery page sizes, and the library prune-guard and sync-batch
+values) are hidden. Tick **Show advanced settings** at the top to reveal them; the choice is saved with the rest
+of your preferences, so it stays on until you turn it off.
