@@ -1,6 +1,6 @@
 import structlog
 
-logger = structlog.get_logger("services.events")
+logger = structlog.get_logger("events")
 
 
 # Event type constants (reverse domain name notation). Defined here in the

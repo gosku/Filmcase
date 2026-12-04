@@ -338,12 +338,9 @@ LOGGING = {
         },
     },
     "loggers": {
+        # Every domain event is published through src.services.events, whose
+        # logger is named "events"; route it to the JSONL file and the console.
         "events": {
-            "handlers": ["file", "console"],
-            "level": "INFO",
-            "propagate": False,
-        },
-        "camera.events": {
             "handlers": ["file", "console"],
             "level": "INFO",
             "propagate": False,
