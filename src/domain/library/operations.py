@@ -669,7 +669,7 @@ def fail_sync_run(*, run: models.SyncRun, reason: str, message: str) -> None:
         run_id=run.pk,
         folder_id=run.folder_id,
         failure_reason=reason,
-        reason=message,
+        message=message,
     )
 
 

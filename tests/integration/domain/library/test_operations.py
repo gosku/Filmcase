@@ -467,7 +467,8 @@ class TestFailSyncRun:
         assert len(matching) == 1
         assert matching[0]["run_id"] == run.pk
         assert matching[0]["folder_id"] == run.folder_id
-        assert matching[0]["reason"] == "boom"
+        assert matching[0]["failure_reason"] == models.SyncRun.FAILED_FOLDER_MISSING
+        assert matching[0]["message"] == "boom"
 
 
 @pytest.mark.django_db

@@ -200,7 +200,7 @@ class TestReadSucceededEvents:
         # slot_recipe reads ~19 properties (1 string + 18 int/int16)
         assert len(succeeded) >= 19
         for evt in succeeded:
-            assert "0x" in evt["description"]
+            assert evt["prop"].startswith("0x")
 
     def test_camera_info_publishes_succeeded_events(self, captured_logs):
         device = FakePTPDevice()
@@ -239,7 +239,7 @@ class TestReadFailedEvents:
             if e.get("event_type") == events.PTP_READ_FAILED
         ]
         assert len(failed) == 1
-        assert f"0x{film_sim_code:04X}" in failed[0]["description"]
+        assert failed[0]["prop"] == f"0x{film_sim_code:04X}"
 
     def test_camera_info_publishes_failed_event_for_firmware_and_continues(self, captured_logs):
         # firmware_version read is allowed to fail (older cameras); camera_info
@@ -255,7 +255,7 @@ class TestReadFailedEvents:
             if e.get("event_type") == events.PTP_READ_FAILED
         ]
         assert len(failed) == 1
-        assert "0xD153" in failed[0]["description"]
+        assert failed[0]["prop"] == "0xD153"
 
     def test_slot_states_publishes_failed_event_for_slot_name_and_continues(self, captured_logs):
         # Slot name read fails (older models); slot_states catches it and uses "".
@@ -270,9 +270,9 @@ class TestReadFailedEvents:
             if e.get("event_type") == events.PTP_READ_FAILED
         ]
         assert len(failed) == 1
-        assert f"0x{cam_constants.PROP_SLOT_NAME:04X}" in failed[0]["description"]
+        assert failed[0]["prop"] == f"0x{cam_constants.PROP_SLOT_NAME:04X}"
 
-    def test_failed_event_description_contains_exception_message(self, captured_logs):
+    def test_failed_event_contains_exception_message(self, captured_logs):
         film_sim_code = cam_constants.CUSTOM_SLOT_CODES["FilmSimulation"]
         device = FakePTPDevice(
             get_errors={film_sim_code: CameraConnectionError("USB timeout reason")}
@@ -284,7 +284,7 @@ class TestReadFailedEvents:
             e for e in captured_logs
             if e.get("event_type") == events.PTP_READ_FAILED
         ]
-        assert "USB timeout reason" in failed[0]["description"]
+        assert "USB timeout reason" in failed[0]["error"]
 
 
 # ---------------------------------------------------------------------------
