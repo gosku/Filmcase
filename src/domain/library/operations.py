@@ -681,7 +681,15 @@ def interrupt_active_sync_runs() -> int:
     is left permanently active. Returns the number of runs interrupted.
     """
     now = timezone.now()
+    # Materialise the ids before the bulk update so the event can name the runs
+    # it interrupted; the update is scoped to these same rows.
+    run_ids = list(
+        models.SyncRun.objects.filter(
+            state__in=models.SyncRun.ACTIVE_STATES,
+        ).values_list("pk", flat=True)
+    )
     count = models.SyncRun.objects.filter(
+        pk__in=run_ids,
         state__in=models.SyncRun.ACTIVE_STATES,
     ).update(
         state=models.SyncRun.STATE_INTERRUPTED,
@@ -691,6 +699,7 @@ def interrupt_active_sync_runs() -> int:
     if count:
         events.publish_event(
             event_type=events.LIBRARY_SYNC_RUN_INTERRUPTED,
+            run_ids=run_ids,
             count=count,
         )
     return count

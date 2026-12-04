@@ -154,6 +154,8 @@ def create_recipe_cards_zip(*, cards: Iterable[models.RecipeCard]) -> Path:
 
     events.publish_event(
         event_type=events.RECIPE_CARDS_ZIP_CREATED,
+        recipe_ids=[card.recipe_id for card in cards],
+        card_ids=[card.pk for card in cards],
         card_count=card_count,
         zip_path=str(zip_path),
     )

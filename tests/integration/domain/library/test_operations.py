@@ -495,13 +495,14 @@ class TestInterruptActiveSyncRuns:
         assert completed.state == models.SyncRun.STATE_COMPLETED
 
     def test_publishes_event_with_count_when_runs_interrupted(self, captured_logs):
-        SyncRunFactory(state=models.SyncRun.STATE_SCANNING)
+        run = SyncRunFactory(state=models.SyncRun.STATE_SCANNING)
 
         interrupt_active_sync_runs()
 
         matching = [e for e in captured_logs if e.get("event_type") == events.LIBRARY_SYNC_RUN_INTERRUPTED]
         assert len(matching) == 1
         assert matching[0]["count"] == 1
+        assert matching[0]["run_ids"] == [run.pk]
 
     def test_publishes_nothing_when_no_active_runs(self, captured_logs):
         interrupt_active_sync_runs()

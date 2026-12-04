@@ -459,12 +459,14 @@ class PTPUSBDevice:
                     raise ptp_device.CameraConnectionError("GetObject returned no data")
                 camera_events.publish_event(
                     event_type=camera_events.PTP_BACKUP_READ_SUCCEEDED,
+                    camera=self._camera_name,
                     size=len(blob),
                 )
                 return blob
             except ptp_device.CameraConnectionError as e:
                 camera_events.publish_event(
                     event_type=camera_events.PTP_BACKUP_READ_FAILED,
+                    camera=self._camera_name,
                     attempt=f"{attempt + 1}/{self._prop_max_retries}",
                     error=str(e),
                 )
@@ -505,12 +507,14 @@ class PTPUSBDevice:
         except ptp_device.CameraWriteError as e:
             camera_events.publish_event(
                 event_type=camera_events.PTP_BACKUP_RESTORE_FAILED,
+                camera=self._camera_name,
                 rc=f"0x{e.rc:04X}",
             )
             raise
         else:
             camera_events.publish_event(
                 event_type=camera_events.PTP_BACKUP_RESTORE_SUCCEEDED,
+                camera=self._camera_name,
                 size=len(blob),
             )
         finally:
