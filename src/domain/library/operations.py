@@ -384,7 +384,9 @@ def prune_guard_trips(*, missing: int, total: int) -> bool:
     return missing / total > settings_queries.get_library_prune_guard_fraction()
 
 
-def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneResult:
+def prune_missing_images(
+    *, folder: models.LibraryFolder, mode: str, run_id: int | None = None
+) -> PruneResult:
     """
     Remove catalog entries for images under *folder* whose files are gone.
 
@@ -393,6 +395,10 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
     Only paths under this folder are considered, so images imported from outside
     the library can never be pruned. Nothing is pruned when the folder itself is
     not on disk, because an unplugged drive must not empty the gallery.
+
+    *run_id* names the sync run this prune belongs to, when it was triggered as
+    part of one; it is None for a standalone folder prune. It is carried on the
+    published events so they can be tied back to their run.
 
     Candidates come from the difference between the catalogued paths and the
     files found by a fresh walk, then each candidate is confirmed with a stat.
@@ -431,6 +437,7 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
     ):
         events.publish_event(
             event_type=events.LIBRARY_SYNC_PRUNE_SKIPPED,
+            run_id=run_id,
             folder_id=folder.pk,
             missing_found=len(missing),
             total=len(known),
@@ -447,6 +454,7 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
     if mode == models.SyncRun.PRUNE_MODE_DRY_RUN:
         events.publish_event(
             event_type=events.LIBRARY_SYNC_PRUNE_SKIPPED,
+            run_id=run_id,
             folder_id=folder.pk,
             missing_found=len(missing),
             total=len(known),
@@ -470,6 +478,7 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
 
     events.publish_event(
         event_type=events.LIBRARY_SYNC_PRUNE_COMPLETED,
+        run_id=run_id,
         folder_id=folder.pk,
         missing_found=len(missing),
         removed=removed,

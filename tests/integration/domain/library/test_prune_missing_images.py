@@ -123,6 +123,18 @@ class TestPruneMissingImages:
         assert len(matching) == 1
         assert matching[0]["folder_id"] == folder.pk
         assert matching[0]["removed"] == 1
+        assert matching[0]["run_id"] is None
+
+    def test_prune_completed_carries_run_id_when_part_of_a_run(self, tmp_path, captured_logs):
+        folder = LibraryFolderFactory(path=str(tmp_path))
+        _, path = _photo(folder=tmp_path)
+        path.unlink()
+
+        prune_missing_images(folder=folder, mode=models.SyncRun.PRUNE_MODE_AUTO, run_id=99)
+
+        matching = [e for e in captured_logs if e.get("event_type") == events.LIBRARY_SYNC_PRUNE_COMPLETED]
+        assert len(matching) == 1
+        assert matching[0]["run_id"] == 99
 
 
 @pytest.mark.django_db

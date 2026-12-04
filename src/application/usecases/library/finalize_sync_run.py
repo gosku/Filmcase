@@ -103,7 +103,9 @@ def _prune_for_run(*, run: models.SyncRun) -> library_operations.PruneResult:
         )
 
     folder = library_queries.get_library_folder(folder_id=run.folder_id)
-    return library_operations.prune_missing_images(folder=folder, mode=run.prune_mode)
+    return library_operations.prune_missing_images(
+        folder=folder, mode=run.prune_mode, run_id=run.pk
+    )
 
 
 def _another_folder_is_still_importing(*, folder_id: int) -> bool:
