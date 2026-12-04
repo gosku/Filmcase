@@ -8,7 +8,7 @@ from src.application.usecases.recipes.import_recipes_from_uploaded_qr_cards impo
     import_recipes_from_uploaded_qr_cards,
 )
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.dataclasses import ImportRecipesResult, UploadedFile
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "fixtures" / "recipe_cards"

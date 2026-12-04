@@ -4,7 +4,7 @@ import os
 import pytest
 
 from src.data import models
-from src.domain.library import events
+from src.services import events
 from src.domain.library.operations import (
     forget_ignored_image,
     forget_ignored_images,

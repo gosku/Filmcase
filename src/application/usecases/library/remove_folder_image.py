@@ -1,5 +1,5 @@
 from src.application.usecases.library.finalize_folder_removal import finalize_folder_removal
-from src.domain.images import events as image_events
+from src.services import events
 from src.domain.images import operations as image_operations
 from src.domain.images import queries as image_queries
 from src.domain.library import queries as library_queries
@@ -28,7 +28,7 @@ def remove_folder_image(*, image_id: int, sync_run_id: int) -> None:
 
     image_operations.remove_image(
         image=images[0],
-        reason=image_events.REMOVE_REASON_FOLDER_REMOVED,
+        reason=events.REMOVE_REASON_FOLDER_REMOVED,
     )
     run.record_image_removed()
 

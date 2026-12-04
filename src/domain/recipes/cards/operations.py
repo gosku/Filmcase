@@ -12,7 +12,7 @@ from PIL import Image as PILImage
 from django.db import transaction
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.cards import rendering
 from src.domain.recipes.cards.designs import base as card_designs
 

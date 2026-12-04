@@ -2,7 +2,7 @@ import pytest
 
 from src.data import models
 from src.domain.images import dataclasses as image_dataclasses
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.operations import get_or_create_recipe_from_data
 from src.domain.recipes.validation import InvalidFujifilmRecipeData
 

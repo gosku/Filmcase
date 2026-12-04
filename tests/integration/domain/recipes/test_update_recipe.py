@@ -6,7 +6,7 @@ import pytest
 
 from src.data import models
 from src.domain.images import dataclasses as image_dataclasses
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes import operations
 from tests.factories import FujifilmRecipeFactory, ImageFactory
 

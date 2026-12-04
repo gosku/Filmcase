@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.images.operations import process_image
 from tests.factories import ImageFactory
 

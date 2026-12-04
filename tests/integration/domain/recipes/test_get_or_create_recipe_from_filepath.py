@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.images.queries import NoFilmSimulationError
 from src.domain.recipes.operations import get_or_create_recipe_from_filepath
 

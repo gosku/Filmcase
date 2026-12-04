@@ -13,7 +13,7 @@ from django.conf import settings
 
 from django_celery_beat.models import IntervalSchedule, PeriodicTask
 
-from src.domain.library import events
+from src.services import events
 
 # The single schedule this module owns, and the Celery task it runs. These mirror
 # the values seeded by the 0042 data migration and the task registered in

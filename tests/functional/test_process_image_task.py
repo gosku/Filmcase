@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.interfaces.tasks import process_image_task
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "images"

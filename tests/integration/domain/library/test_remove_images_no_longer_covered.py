@@ -1,7 +1,7 @@
 import pytest
 
 from src.data import models
-from src.domain.library import events
+from src.services import events
 from src.domain.library.operations import remove_images_no_longer_covered
 from tests.factories import ImageFactory, LibraryFolderFactory
 

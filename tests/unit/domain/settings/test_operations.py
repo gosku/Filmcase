@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
-from src.domain.settings import events, operations
+from src.domain.settings import operations
+from src.services import events
 from src.domain.settings.dataclasses import AppSettings
 
 SAMPLE = AppSettings(

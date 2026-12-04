@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.domain.images import dataclasses as image_dataclasses
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes import normalization as recipe_normalization
 from src.domain.recipes import operations
 

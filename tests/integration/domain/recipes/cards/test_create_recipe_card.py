@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from PIL import Image as PILImage
 
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.cards import operations as card_operations
 from src.domain.recipes.cards.designs import classic as classic_design
 from tests.factories import FujifilmRecipeFactory

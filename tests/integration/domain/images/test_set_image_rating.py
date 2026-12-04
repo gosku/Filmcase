@@ -1,7 +1,7 @@
 import pytest
 from django.test import override_settings
 
-from src.domain.images import events
+from src.services import events
 from src.domain.images.operations import set_image_rating
 from tests.factories import ImageFactory
 

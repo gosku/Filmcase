@@ -10,7 +10,8 @@ from src.application.usecases.library.run_periodic_library_sync import run_perio
 from src.application.usecases.library.remove_folder_image import remove_folder_image
 from src.application.usecases.library.run_folder_removal import run_folder_removal
 from src.application.usecases.library.sync_folder import resume_folder_scan
-from src.domain.images import events, operations, recipe_values
+from src.domain.images import operations, recipe_values
+from src.services import events
 from src.domain.images.thumbnails import operations as thumbnail_operations
 from src.domain.recipes import validation as recipe_validation
 from src.services import workertasks

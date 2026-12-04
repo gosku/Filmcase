@@ -4,7 +4,7 @@ from decimal import Decimal
 from src.application.usecases.camera.push_recipe import RecipeWriteError, push_recipe_to_camera
 from src.data import models
 from src.data.camera import constants
-from src.domain.camera import events
+from src.services import events
 from src.domain.camera.ptp_device import CameraConnectionError, CameraWriteError
 from tests.factories import FujifilmRecipeFactory
 from tests.fakes import FakePTPDevice

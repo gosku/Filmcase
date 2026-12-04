@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import time
 
-from src.domain.camera import events
+from src.services import events
 from src.domain.camera import ptp_device
 from src.domain.settings import queries as settings_queries
 

@@ -2,7 +2,7 @@ import structlog
 
 from src.application.usecases.library.finalize_sync_run import finalize_sync_run
 from src.data import models
-from src.domain.images import events as image_events
+from src.services import events
 from src.domain.images import operations as image_operations
 from src.domain.images import recipe_values
 from src.domain.images.queries import NoFilmSimulationError
@@ -51,10 +51,10 @@ def process_synced_image(*, image_path: str, sync_run_id: int) -> None:
             reason=models.IgnoredImage.REASON_NO_FILM_SIMULATION,
             detail="",
         )
-        image_events.publish_event(
-            event_type=image_events.IMAGE_IMPORT_SKIPPED,
+        events.publish_event(
+            event_type=events.IMAGE_IMPORT_SKIPPED,
             image_path=image_path,
-            reason=image_events.SKIP_REASON_NO_FILM_SIMULATION,
+            reason=events.SKIP_REASON_NO_FILM_SIMULATION,
         )
     except (recipe_validation.InvalidFujifilmRecipeData, recipe_values.InvalidWhiteBalance) as exc:
         run.record_skipped()
@@ -64,10 +64,10 @@ def process_synced_image(*, image_path: str, sync_run_id: int) -> None:
             reason=models.IgnoredImage.REASON_INVALID_RECIPE_DATA,
             detail=exc.field,
         )
-        image_events.publish_event(
-            event_type=image_events.IMAGE_IMPORT_SKIPPED,
+        events.publish_event(
+            event_type=events.IMAGE_IMPORT_SKIPPED,
             image_path=image_path,
-            reason=image_events.SKIP_REASON_INVALID_RECIPE_DATA,
+            reason=events.SKIP_REASON_INVALID_RECIPE_DATA,
             recipe_field=exc.field,
         )
     except Exception as exc:

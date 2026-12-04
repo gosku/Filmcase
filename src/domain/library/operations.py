@@ -8,10 +8,10 @@ from django.utils import timezone
 
 from src.data import models
 from src.domain.settings import queries as settings_queries
-from src.domain.images import events as image_events
 from src.domain.images import operations as image_operations
 from src.domain.images import queries as image_queries
-from src.domain.library import events, queries
+from src.domain.library import queries
+from src.services import events
 from src.domain.library.queries import FolderNotFound, LibraryFolderNotFound
 
 # How many missing paths a prune reports back for a dry run, so the caller can
@@ -125,7 +125,7 @@ def remove_library_folder(*, folder_id: int, delete_images: bool) -> int:
         for image in models.Image.objects.filter(pk__in=image_ids):
             image_operations.remove_image(
                 image=image,
-                reason=image_events.REMOVE_REASON_FOLDER_REMOVED,
+                reason=events.REMOVE_REASON_FOLDER_REMOVED,
             )
             removed += 1
 
@@ -347,7 +347,7 @@ def remove_images_no_longer_covered(
     for image in models.Image.objects.filter(pk__in=image_ids):
         image_operations.remove_image(
             image=image,
-            reason=image_events.REMOVE_REASON_NO_LONGER_IN_LIBRARY,
+            reason=events.REMOVE_REASON_NO_LONGER_IN_LIBRARY,
         )
         removed += 1
 
@@ -472,7 +472,7 @@ def prune_missing_images(
     for image in models.Image.objects.filter(filepath__in=missing):
         image_operations.remove_image(
             image=image,
-            reason=image_events.REMOVE_REASON_FILE_MISSING,
+            reason=events.REMOVE_REASON_FILE_MISSING,
         )
         removed += 1
 

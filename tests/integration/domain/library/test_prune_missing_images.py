@@ -1,7 +1,7 @@
 import pytest
 
 from src.data import models
-from src.domain.library import events
+from src.services import events
 from src.domain.library.operations import prune_missing_images
 from tests.factories import ImageFactory, LibraryFolderFactory
 

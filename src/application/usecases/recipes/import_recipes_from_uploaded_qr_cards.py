@@ -2,7 +2,7 @@ import os
 import tempfile
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import operations
 from src.domain.recipes.cards.queries import (

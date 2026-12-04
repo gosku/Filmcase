@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import attrs
 
 from src.data import models
-from src.domain.images import events as image_events
+from src.services import events
 from src.domain.images import operations as image_operations
 from src.domain.images import queries as image_queries
 from src.domain.library import operations as library_operations
@@ -60,7 +60,7 @@ def remove_images_from_gallery(*, image_ids: Sequence[int]) -> RemoveImagesResul
                 pass
         image_operations.remove_image(
             image=image,
-            reason=image_events.REMOVE_REASON_USER_REMOVED,
+            reason=events.REMOVE_REASON_USER_REMOVED,
         )
         removed_count += 1
     return RemoveImagesResult(

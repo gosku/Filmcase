@@ -3,7 +3,8 @@ from unittest.mock import patch
 import pytest
 from django.test import override_settings
 
-from src.domain.images import events, queries
+from src.domain.images import queries
+from src.services import events
 from src.domain.images.operations import UnableToRateImage, rate_image
 from tests.factories import ImageFactory
 

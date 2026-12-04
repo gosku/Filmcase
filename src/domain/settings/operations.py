@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from constance import config
 
-from src.domain.settings import events
+from src.services import events
 from src.domain.settings.dataclasses import AppSettings
 
 

@@ -179,7 +179,7 @@ class TestDRangeModePTPMapping:
 # ---------------------------------------------------------------------------
 
 from src.data.camera import constants as cam_constants
-from src.domain.camera import events
+from src.services import events
 from src.domain.camera.ptp_device import CameraConnectionError
 from src.domain.camera.queries import camera_info, slot_recipe, slot_states
 from tests.fakes import FakePTPDevice

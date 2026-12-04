@@ -1,6 +1,6 @@
 from src.application.usecases.library import sync_library as sync_library_uc
 from src.data import models
-from src.domain.library import events
+from src.services import events
 
 # Reason recorded on the skipped event when no worker answers the ping.
 _SKIP_REASON_WORKER_UNAVAILABLE = "worker_unavailable"

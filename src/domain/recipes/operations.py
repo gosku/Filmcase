@@ -8,7 +8,7 @@ from django.db.models import F, aggregates
 from django.utils import timezone
 from src.data import models
 from src.domain.images import dataclasses as image_dataclasses
-from src.domain.images import events
+from src.services import events
 from src.domain.images import queries as image_queries
 from collections.abc import Iterable, Sequence
 from datetime import datetime

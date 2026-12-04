@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.domain.images import events
+from src.services import events
 from src.domain.images.dataclasses import ImageExifData
 from src.domain.recipes.operations import get_or_create_recipe_from_metadata
 

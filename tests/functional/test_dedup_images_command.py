@@ -5,7 +5,7 @@ import pytest
 from django.core.management import call_command
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from tests.factories import (
     FujifilmExifFactory,
     FujifilmRecipeFactory,

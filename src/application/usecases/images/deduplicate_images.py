@@ -1,7 +1,8 @@
 import attrs
 
 from src.data import models
-from src.domain.images import events, operations, queries
+from src.domain.images import operations, queries
+from src.services import events
 
 
 @attrs.frozen

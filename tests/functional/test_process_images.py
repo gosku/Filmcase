@@ -6,7 +6,7 @@ from django.core.management import call_command
 from django.test import override_settings
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "images"
 # The camera set this file's Saturation, so its EXIF cannot produce a valid recipe.
