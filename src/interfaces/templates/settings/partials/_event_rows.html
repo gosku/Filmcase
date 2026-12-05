@@ -1,0 +1,25 @@
+{% comment %}
+  Event table rows. Included by logging.html for the initial render and
+  returned on its own by the events stream endpoint. When `with_cursor` is set
+  (the stream case), an out-of-band input updates the poller's cursor.
+{% endcomment %}
+{% for row in event_rows %}
+  <tr class="log-row" data-event-type="{{ row.event_type }}" data-search="{{ row.search_text }}">
+    <td class="log-cell log-cell--time">{{ row.timestamp }}</td>
+    <td class="log-cell">
+      <span class="etype etype--{{ row.domain }}"><span class="etype__sw"></span>{{ row.event_type }}</span>
+    </td>
+    <td class="log-cell">
+      <div class="kvs">
+        {% for key, value in row.data_items %}
+          <span class="chip">{{ key }}=<span class="chip__v">{{ value }}</span></span>
+        {% empty %}
+          <span class="chip chip--muted">no fields</span>
+        {% endfor %}
+      </div>
+    </td>
+  </tr>
+{% endfor %}
+{% if with_cursor %}
+  <input type="hidden" id="events-cursor" name="after" value="{{ events_cursor }}" hx-swap-oob="true">
+{% endif %}

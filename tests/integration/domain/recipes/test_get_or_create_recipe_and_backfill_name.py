@@ -2,7 +2,7 @@ import pytest
 
 from src.data import models
 from src.domain.images import dataclasses as image_dataclasses
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.dataclasses import RecipeImportOutcome
 from src.domain.recipes.operations import (
     get_or_create_recipe_and_backfill_name,

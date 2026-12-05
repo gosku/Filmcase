@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 from src.application.usecases.library import sync_library as sync_library_uc
 from src.application.usecases.library.run_periodic_library_sync import run_periodic_library_sync
 from src.data import models
-from src.domain.library import events
+from src.services import events
 
 MODULE = "src.application.usecases.library.run_periodic_library_sync"
 

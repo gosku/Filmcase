@@ -34,6 +34,7 @@ SAMPLE = AppSettings(
     sync_image_batch_size=50,
     library_sync_interval_minutes=30,
     library_ignored_directory_prefixes=(".", "@"),
+    logging_page_size=250,
 )
 
 

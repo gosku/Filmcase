@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import override_settings
 
 from src.application.usecases.images import process_images as uc
-from src.domain.images import events
+from src.services import events
 from src.domain.images.queries import NoFilmSimulationError
 from src.domain.images.recipe_values import InvalidWhiteBalance
 from src.domain.recipes.validation import InvalidFujifilmRecipeData

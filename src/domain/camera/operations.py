@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import time
 
-from src.domain.camera import events
+from src.services import events
 from src.domain.camera import ptp_device
 from src.domain.settings import queries as settings_queries
 
@@ -58,10 +58,10 @@ def set_prop_with_retry(device: ptp_device.PTPDevice, code: int, value: str | in
             camera_connection_error = True
             events.publish_event(
                 event_type=events.PTP_WRITE_FAILED,
-                description=(
-                    f"{prop_hex} = {value!r}: {exc} "
-                    f"(attempt {attempt}/{max_retries})"
-                ),
+                prop=prop_hex,
+                value=value,
+                error=str(exc),
+                attempt=f"{attempt}/{max_retries}",
             )
             continue
 
@@ -70,13 +70,16 @@ def set_prop_with_retry(device: ptp_device.PTPDevice, code: int, value: str | in
             failed_rc = rc
             events.publish_event(
                 event_type=events.PTP_WRITE_FAILED,
-                description=f"{prop_hex} = {value!r}: camera rejected write (rc={rc:#x})",
+                prop=prop_hex,
+                value=value,
+                rc=f"0x{rc:04X}",
             )
             break
 
         events.publish_event(
             event_type=events.PTP_WRITE_SUCCEEDED,
-            description=f"{prop_hex} = {value!r}",
+            prop=prop_hex,
+            value=value,
         )
         return
 
@@ -121,23 +124,26 @@ def set_cursor_with_retry(device: ptp_device.PTPDevice, code: int, slot_index: i
             last_err = exc
             events.publish_event(
                 event_type=events.PTP_WRITE_FAILED,
-                description=(
-                    f"{prop_hex} = {slot_index}: {exc} "
-                    f"(attempt {attempt}/{max_retries})"
-                ),
+                prop=prop_hex,
+                value=slot_index,
+                error=str(exc),
+                attempt=f"{attempt}/{max_retries}",
             )
             continue
 
         if rc != 0:
             events.publish_event(
                 event_type=events.PTP_WRITE_FAILED,
-                description=f"{prop_hex} = {slot_index}: camera rejected write (rc={rc:#x})",
+                prop=prop_hex,
+                value=slot_index,
+                rc=f"0x{rc:04X}",
             )
             raise ptp_device.CameraWriteError(code, slot_index, rc)
 
         events.publish_event(
             event_type=events.PTP_WRITE_SUCCEEDED,
-            description=f"{prop_hex} = {slot_index}",
+            prop=prop_hex,
+            value=slot_index,
         )
         return
 

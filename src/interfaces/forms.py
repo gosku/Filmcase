@@ -212,6 +212,8 @@ class Preferences(forms.Form):
     sync_image_batch_size = forms.IntegerField(validators=_POSITIVE)
     library_sync_interval_minutes = forms.IntegerField(validators=_NON_NEGATIVE)
     library_ignored_directory_prefixes = forms.CharField(required=False)
+    # Logging
+    logging_page_size = forms.IntegerField(validators=_POSITIVE)
 
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)  # type: ignore[arg-type]
@@ -253,6 +255,7 @@ class Preferences(forms.Form):
             "sync_image_batch_size": values.sync_image_batch_size,
             "library_sync_interval_minutes": values.library_sync_interval_minutes,
             "library_ignored_directory_prefixes": ",".join(values.library_ignored_directory_prefixes),
+            "logging_page_size": values.logging_page_size,
         }
 
     def clean_thumbnail_widths(self) -> tuple[int, ...]:
@@ -312,6 +315,7 @@ class Preferences(forms.Form):
             sync_image_batch_size=data["sync_image_batch_size"],
             library_sync_interval_minutes=data["library_sync_interval_minutes"],
             library_ignored_directory_prefixes=data["library_ignored_directory_prefixes"],
+            logging_page_size=data["logging_page_size"],
         )
 
 

@@ -2,7 +2,8 @@ import pytest
 
 from django_celery_beat.models import PeriodicTask
 
-from src.domain.library import events, scheduling
+from src.domain.library import scheduling
+from src.services import events
 
 _SCHEDULE_NAME = "library-periodic-sync"
 

@@ -175,6 +175,11 @@ def get_library_ignored_directory_prefixes() -> tuple[str, ...]:
     return _parse_prefixes(raw)
 
 
+def get_logging_page_size() -> int:
+    value: int = config.LOGGING_PAGE_SIZE
+    return value
+
+
 def get_app_settings() -> AppSettings:
     """
     Read every dynamic setting into a single typed ``AppSettings`` value.
@@ -206,4 +211,5 @@ def get_app_settings() -> AppSettings:
         sync_image_batch_size=get_sync_image_batch_size(),
         library_sync_interval_minutes=get_library_sync_interval_minutes(),
         library_ignored_directory_prefixes=get_library_ignored_directory_prefixes(),
+        logging_page_size=get_logging_page_size(),
     )

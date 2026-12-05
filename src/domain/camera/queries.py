@@ -18,7 +18,7 @@ import attrs
 from src.data.camera import constants
 from src.data.camera import constants_xt2
 
-from src.domain.camera import events
+from src.services import events
 from src.domain.camera import profiles
 from src.domain.camera import ptp_device
 from src.domain.settings import queries as settings_queries
@@ -66,13 +66,15 @@ def _get_int(device: ptp_device.PTPDevice, code: int) -> int:
         value = device.get_property_int(code)
         events.publish_event(
             event_type=events.PTP_READ_SUCCEEDED,
-            description=f"0x{code:04X} = {value}",
+            prop=f"0x{code:04X}",
+            value=value,
         )
         return value
     except ptp_device.CameraConnectionError as exc:
         events.publish_event(
             event_type=events.PTP_READ_FAILED,
-            description=f"0x{code:04X}: {exc}",
+            prop=f"0x{code:04X}",
+            error=str(exc),
         )
         raise
 
@@ -85,13 +87,15 @@ def _get_int16(device: ptp_device.PTPDevice, code: int) -> int:
         value = device.get_property_int16(code)
         events.publish_event(
             event_type=events.PTP_READ_SUCCEEDED,
-            description=f"0x{code:04X} = {value}",
+            prop=f"0x{code:04X}",
+            value=value,
         )
         return value
     except ptp_device.CameraConnectionError as exc:
         events.publish_event(
             event_type=events.PTP_READ_FAILED,
-            description=f"0x{code:04X}: {exc}",
+            prop=f"0x{code:04X}",
+            error=str(exc),
         )
         raise
 
@@ -104,13 +108,15 @@ def _get_str(device: ptp_device.PTPDevice, code: int) -> str:
         value = device.get_property_string(code)
         events.publish_event(
             event_type=events.PTP_READ_SUCCEEDED,
-            description=f"0x{code:04X} = {value!r}",
+            prop=f"0x{code:04X}",
+            value=value,
         )
         return value
     except ptp_device.CameraConnectionError as exc:
         events.publish_event(
             event_type=events.PTP_READ_FAILED,
-            description=f"0x{code:04X}: {exc}",
+            prop=f"0x{code:04X}",
+            error=str(exc),
         )
         raise
 

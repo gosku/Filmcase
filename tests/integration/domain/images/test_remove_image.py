@@ -4,7 +4,7 @@ import pytest
 from django.test import override_settings
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.images.operations import remove_image
 from src.domain.images.thumbnails.queries import thumbnail_cache_path
 from tests.factories import (

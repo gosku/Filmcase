@@ -1,0 +1,41 @@
+{% comment %}
+  Error cards. Included by logging.html for the initial render and returned on
+  its own by the errors stream endpoint. A card with a traceback is an
+  expandable button; one without is static. When `with_cursor` is set (the
+  stream case), an out-of-band input updates the poller's cursor.
+{% endcomment %}
+{% for row in error_rows %}
+  <div class="err" data-search="{{ row.search_text }}">
+    {% if row.traceback %}
+      <button type="button" class="err__head" aria-expanded="false">
+        <svg class="err__chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 6 15 12 9 18"></polyline>
+        </svg>
+        <span class="err__body">
+          <span class="err__top">
+            <span class="err__type">{{ row.exception_type }}</span>
+            <span class="err__ts">{{ row.timestamp }}</span>
+          </span>
+          <p class="err__msg">{{ row.message }}</p>
+          {% if row.logger %}<span class="err__loc">{{ row.logger }}</span>{% endif %}
+        </span>
+      </button>
+      <div class="err__trace" hidden><pre>{{ row.traceback }}</pre></div>
+    {% else %}
+      <div class="err__head err__head--static">
+        <span class="err__body">
+          <span class="err__top">
+            <span class="err__type">{{ row.exception_type }}</span>
+            <span class="err__ts">{{ row.timestamp }}</span>
+          </span>
+          <p class="err__msg">{{ row.message }}</p>
+          {% if row.logger %}<span class="err__loc">{{ row.logger }}</span>{% endif %}
+        </span>
+      </div>
+    {% endif %}
+  </div>
+{% endfor %}
+{% if with_cursor %}
+  <input type="hidden" id="errors-cursor" name="after" value="{{ errors_cursor }}" hx-swap-oob="true">
+{% endif %}

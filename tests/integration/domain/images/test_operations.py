@@ -7,7 +7,7 @@ import attrs
 import pytest
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.images.dataclasses import ImageExifData
 from src.domain.images.operations import NoFilmSimulationError, process_image
 from src.domain.images.queries import read_image_exif

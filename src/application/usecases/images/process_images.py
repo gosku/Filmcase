@@ -1,7 +1,8 @@
 import attrs
 from django.conf import settings
 
-from src.domain.images import events, operations, queries, recipe_values
+from src.domain.images import operations, queries, recipe_values
+from src.services import events
 from src.domain.recipes import validation as recipe_validation
 from src.services import workertasks
 

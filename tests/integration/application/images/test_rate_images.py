@@ -4,7 +4,7 @@ import pytest
 from django.test import override_settings
 
 from src.application.usecases.images.rate_images import rate_images_in_folder
-from src.domain.images import events
+from src.services import events
 from src.domain.images.operations import UnableToRateImage
 from tests.factories import ImageFactory
 

@@ -6,7 +6,8 @@ import attrs
 from django.db import transaction
 
 from src.data import models
-from src.domain.images import events, queries
+from src.domain.images import queries
+from src.services import events
 from src.domain.images.queries import NoFilmSimulationError as NoFilmSimulationError
 from src.domain.images.thumbnails import operations as thumbnail_operations
 from src.domain.settings import queries as settings_queries

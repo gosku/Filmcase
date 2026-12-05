@@ -88,6 +88,7 @@ STATIC_FILES_DIR = BASE_DIR / "src/interfaces/static"  # directory served at /st
 GALLERY_PAGE_SIZE: int = env.int("GALLERY_PAGE_SIZE", default=24)  # number of images shown per page in the gallery view
 RECIPE_EXPLORER_PAGE_SIZE: int = env.int("RECIPE_EXPLORER_PAGE_SIZE", default=24)  # number of recipes shown per page in the recipe explorer
 IMAGE_MAX_RATING: int = env.int("IMAGE_MAX_RATING", default=5)  # maximum star rating a user can assign to an image (1–N)
+LOGGING_PAGE_SIZE: int = env.int("LOGGING_PAGE_SIZE", default=500)  # log entries loaded per tab on the Settings > Logging page
 RECIPE_GRAPH_MIN_SIMILARITY: float = env.float("RECIPE_GRAPH_MIN_SIMILARITY", default=0.8)  # default similarity floor (0–1) for a recipe to appear in the per-recipe neighbourhood graph
 RECIPE_CARD_APERTURE_SCRIM_TOP_OPACITY: int = env.int("RECIPE_CARD_APERTURE_SCRIM_TOP_OPACITY", default=20)  # % opacity of the Aperture card's darkening scrim at the top (0–100)
 RECIPE_CARD_APERTURE_SCRIM_BOTTOM_OPACITY: int = env.int("RECIPE_CARD_APERTURE_SCRIM_BOTTOM_OPACITY", default=60)  # % opacity of the Aperture card's darkening scrim at the bottom (0–100)
@@ -174,6 +175,10 @@ CELERY_RESULT_BACKEND: str = env.str("CELERY_RESULT_BACKEND", default="rpc://")
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
+# Keep Django's LOGGING config (which routes errors to logs/errors.jsonl) in
+# force inside the worker instead of letting Celery replace the root logger, so
+# task failures are captured for the Logging page.
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 PROCESS_IMAGE_QUEUE: str = env.str("PROCESS_IMAGE_QUEUE", default="process-image")  # Celery queue name for image-processing tasks
 
 # Library sync hands image processing to the worker in batches, so a large import costs one broker
@@ -235,6 +240,7 @@ CONSTANCE_CONFIG: dict[str, tuple[object, str, type]] = {
     "SYNC_IMAGE_BATCH_SIZE": (SYNC_IMAGE_BATCH_SIZE, "How many images are handed to the worker per batch during a library sync.", int),
     "LIBRARY_SYNC_INTERVAL_MINUTES": (LIBRARY_SYNC_INTERVAL_MINUTES, "Minutes between automatic re-scans of every library folder to pick up files added or removed on disk; 0 disables it. Requires the full-stack / Docker install, which runs the Celery beat scheduler; it has no effect on the lite / SQLite install.", int),
     "LIBRARY_IGNORED_DIRECTORY_PREFIXES": (LIBRARY_IGNORED_DIRECTORY_PREFIXES, "Comma-separated directory-name prefixes to skip during a scan and in the folder browser. A directory whose name starts with any of these is not descended into, so nothing inside it is imported or recorded as ignored (e.g. Synology '@eaDir', Windows '$RECYCLE.BIN'). The match is a plain prefix, so '@' also hides a folder named '@work'.", str),
+    "LOGGING_PAGE_SIZE": (LOGGING_PAGE_SIZE, "How many log entries each tab of the Logging page loads, most recent first. The page then live-updates with new entries as they are written.", int),
 }
 
 CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[str, ...]] = {
@@ -271,6 +277,7 @@ CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[str, ...]] = {
         "CAMERA_USB_TIMEOUT_MS",
         "CAMERA_RESTORE_TIMEOUT_MS",
     ),
+    "Logging": ("LOGGING_PAGE_SIZE",),
 }
 
 # The settings that are hidden on the Preferences page unless SHOW_ADVANCED_SETTINGS
@@ -316,6 +323,21 @@ LOGGING = {
             "()": structlog.stdlib.ProcessorFormatter,
             "processor": structlog.processors.JSONRenderer(),
         },
+        # Like "json", but with a foreign_pre_chain so errors from stdlib loggers
+        # (django.request, Celery, third-party libraries) are stamped with a
+        # level, logger name and timestamp and have their traceback rendered into
+        # an "exception" field, matching the shape of our own structlog records.
+        "json_errors": {
+            "()": structlog.stdlib.ProcessorFormatter,
+            "processor": structlog.processors.JSONRenderer(),
+            "foreign_pre_chain": [
+                structlog.contextvars.merge_contextvars,
+                structlog.stdlib.add_log_level,
+                structlog.stdlib.add_logger_name,
+                structlog.processors.TimeStamper(fmt="iso"),
+                structlog.processors.format_exc_info,
+            ],
+        },
         "traceback": {
             "format": "[%(asctime)s] %(levelname)s %(name)s: %(message)s",
         },
@@ -325,6 +347,14 @@ LOGGING = {
             "class": "logging.FileHandler",
             "filename": LOG_DIR / "events.jsonl",
             "formatter": "json",
+        },
+        # Errors (ERROR and above) go to their own JSONL file, with tracebacks,
+        # so the Logging page's Errors tab can read them apart from the events.
+        "errors_file": {
+            "class": "logging.FileHandler",
+            "filename": LOG_DIR / "errors.jsonl",
+            "formatter": "json_errors",
+            "level": "ERROR",
         },
         "console": {
             "class": "logging.StreamHandler",
@@ -338,12 +368,9 @@ LOGGING = {
         },
     },
     "loggers": {
+        # Every domain event is published through src.services.events, whose
+        # logger is named "events"; route it to the JSONL file and the console.
         "events": {
-            "handlers": ["file", "console"],
-            "level": "INFO",
-            "propagate": False,
-        },
-        "camera.events": {
             "handlers": ["file", "console"],
             "level": "INFO",
             "propagate": False,
@@ -353,10 +380,20 @@ LOGGING = {
         # ADMINS, as in the container, a 500 is logged nowhere at all and the browser shows
         # only Django's stock error page. Route it somewhere it can actually be read.
         "django.request": {
-            "handlers": ["file", "traceback_console"],
+            "handlers": ["errors_file", "traceback_console"],
             "level": "ERROR",
             "propagate": False,
         },
+    },
+    # Catch-all for loggers with no explicit route above (our own
+    # structlog.get_logger().exception calls, Celery task failures and
+    # third-party logs). The level stays at WARNING, the stdlib default, so
+    # warnings are still emitted and not suppressed app-wide; the errors_file
+    # handler's own ERROR level is what keeps the errors file to errors only,
+    # while warnings and errors both still reach the container log.
+    "root": {
+        "handlers": ["errors_file", "traceback_console"],
+        "level": "WARNING",
     },
 }
 
@@ -364,7 +401,9 @@ structlog.configure(
     processors=[
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.format_exc_info,
         structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
     ],
     logger_factory=structlog.stdlib.LoggerFactory(),

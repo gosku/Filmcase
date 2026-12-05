@@ -8,10 +8,10 @@ from django.utils import timezone
 
 from src.data import models
 from src.domain.settings import queries as settings_queries
-from src.domain.images import events as image_events
 from src.domain.images import operations as image_operations
 from src.domain.images import queries as image_queries
-from src.domain.library import events, queries
+from src.domain.library import queries
+from src.services import events
 from src.domain.library.queries import FolderNotFound, LibraryFolderNotFound
 
 # How many missing paths a prune reports back for a dry run, so the caller can
@@ -125,7 +125,7 @@ def remove_library_folder(*, folder_id: int, delete_images: bool) -> int:
         for image in models.Image.objects.filter(pk__in=image_ids):
             image_operations.remove_image(
                 image=image,
-                reason=image_events.REMOVE_REASON_FOLDER_REMOVED,
+                reason=events.REMOVE_REASON_FOLDER_REMOVED,
             )
             removed += 1
 
@@ -347,7 +347,7 @@ def remove_images_no_longer_covered(
     for image in models.Image.objects.filter(pk__in=image_ids):
         image_operations.remove_image(
             image=image,
-            reason=image_events.REMOVE_REASON_NO_LONGER_IN_LIBRARY,
+            reason=events.REMOVE_REASON_NO_LONGER_IN_LIBRARY,
         )
         removed += 1
 
@@ -384,7 +384,9 @@ def prune_guard_trips(*, missing: int, total: int) -> bool:
     return missing / total > settings_queries.get_library_prune_guard_fraction()
 
 
-def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneResult:
+def prune_missing_images(
+    *, folder: models.LibraryFolder, mode: str, run_id: int | None = None
+) -> PruneResult:
     """
     Remove catalog entries for images under *folder* whose files are gone.
 
@@ -393,6 +395,10 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
     Only paths under this folder are considered, so images imported from outside
     the library can never be pruned. Nothing is pruned when the folder itself is
     not on disk, because an unplugged drive must not empty the gallery.
+
+    *run_id* names the sync run this prune belongs to, when it was triggered as
+    part of one; it is None for a standalone folder prune. It is carried on the
+    published events so they can be tied back to their run.
 
     Candidates come from the difference between the catalogued paths and the
     files found by a fresh walk, then each candidate is confirmed with a stat.
@@ -431,6 +437,7 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
     ):
         events.publish_event(
             event_type=events.LIBRARY_SYNC_PRUNE_SKIPPED,
+            run_id=run_id,
             folder_id=folder.pk,
             missing_found=len(missing),
             total=len(known),
@@ -447,6 +454,7 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
     if mode == models.SyncRun.PRUNE_MODE_DRY_RUN:
         events.publish_event(
             event_type=events.LIBRARY_SYNC_PRUNE_SKIPPED,
+            run_id=run_id,
             folder_id=folder.pk,
             missing_found=len(missing),
             total=len(known),
@@ -464,12 +472,13 @@ def prune_missing_images(*, folder: models.LibraryFolder, mode: str) -> PruneRes
     for image in models.Image.objects.filter(filepath__in=missing):
         image_operations.remove_image(
             image=image,
-            reason=image_events.REMOVE_REASON_FILE_MISSING,
+            reason=events.REMOVE_REASON_FILE_MISSING,
         )
         removed += 1
 
     events.publish_event(
         event_type=events.LIBRARY_SYNC_PRUNE_COMPLETED,
+        run_id=run_id,
         folder_id=folder.pk,
         missing_found=len(missing),
         removed=removed,
@@ -669,7 +678,7 @@ def fail_sync_run(*, run: models.SyncRun, reason: str, message: str) -> None:
         run_id=run.pk,
         folder_id=run.folder_id,
         failure_reason=reason,
-        reason=message,
+        message=message,
     )
 
 
@@ -681,7 +690,15 @@ def interrupt_active_sync_runs() -> int:
     is left permanently active. Returns the number of runs interrupted.
     """
     now = timezone.now()
+    # Materialise the ids before the bulk update so the event can name the runs
+    # it interrupted; the update is scoped to these same rows.
+    run_ids = list(
+        models.SyncRun.objects.filter(
+            state__in=models.SyncRun.ACTIVE_STATES,
+        ).values_list("pk", flat=True)
+    )
     count = models.SyncRun.objects.filter(
+        pk__in=run_ids,
         state__in=models.SyncRun.ACTIVE_STATES,
     ).update(
         state=models.SyncRun.STATE_INTERRUPTED,
@@ -691,6 +708,7 @@ def interrupt_active_sync_runs() -> int:
     if count:
         events.publish_event(
             event_type=events.LIBRARY_SYNC_RUN_INTERRUPTED,
+            run_ids=run_ids,
             count=count,
         )
     return count

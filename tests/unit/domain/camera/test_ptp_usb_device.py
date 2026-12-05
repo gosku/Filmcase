@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.domain.camera import events as camera_events
+from src.services import events
 from src.domain.camera.ptp_device import CameraConnectionError
 from src.domain.camera.ptp_usb_device import PTPUSBDevice
 from src.domain.settings import queries as settings_queries
@@ -108,12 +108,12 @@ class TestGetPropWithRetry:
             patch.object(device, "_recv_data", return_value=good_data),
             patch.object(device, "_recv_response", return_value=_ok_response()),
             patch.object(device, "_check_rc"),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             device._get_prop_with_retry(0xD192)
 
         assert any(
-            call.kwargs.get("event_type") == camera_events.PTP_READ_RETRY
+            call.kwargs.get("event_type") == events.PTP_READ_RETRY
             for call in mock_publish.call_args_list
         )
 
@@ -129,12 +129,12 @@ class TestEventPublishing:
 
         with (
             patch.object(device, "_get_prop_with_retry", return_value=_data_for_uint16(42)),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             device.get_property_int(0xD192)
 
         mock_publish.assert_called_once_with(
-            event_type=camera_events.PTP_READ_SUCCEEDED,
+            event_type=events.PTP_READ_SUCCEEDED,
             prop="0xD192",
             value=42,
         )
@@ -145,13 +145,13 @@ class TestEventPublishing:
 
         with (
             patch.object(device, "_get_prop_with_retry", side_effect=err),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             with pytest.raises(CameraConnectionError, match="USB dead"):
                 device.get_property_int(0xD192)
 
         mock_publish.assert_called_once_with(
-            event_type=camera_events.PTP_READ_FAILED,
+            event_type=events.PTP_READ_FAILED,
             prop="0xD192",
             error="USB dead",
         )
@@ -164,12 +164,12 @@ class TestEventPublishing:
 
         with (
             patch.object(device, "_get_prop_with_retry", return_value=data),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             device.get_property_string(0xD18D)
 
         mock_publish.assert_called_once_with(
-            event_type=camera_events.PTP_READ_SUCCEEDED,
+            event_type=events.PTP_READ_SUCCEEDED,
             prop="0xD18D",
             value="A",
         )
@@ -180,13 +180,13 @@ class TestEventPublishing:
 
         with (
             patch.object(device, "_get_prop_with_retry", side_effect=err),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             with pytest.raises(CameraConnectionError, match="timeout"):
                 device.get_property_string(0xD18D)
 
         mock_publish.assert_called_once_with(
-            event_type=camera_events.PTP_READ_FAILED,
+            event_type=events.PTP_READ_FAILED,
             prop="0xD18D",
             error="timeout",
         )
@@ -197,12 +197,12 @@ class TestEventPublishing:
         with (
             patch.object(device, "_send"),
             patch.object(device, "_recv_response", return_value=_ok_response()),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             device.set_property_int(0xD192, 5)
 
         mock_publish.assert_called_once_with(
-            event_type=camera_events.PTP_WRITE_SUCCEEDED,
+            event_type=events.PTP_WRITE_SUCCEEDED,
             prop="0xD192",
         )
 
@@ -213,13 +213,13 @@ class TestEventPublishing:
         with (
             patch.object(device, "_send"),
             patch.object(device, "_recv_response", return_value=(bad_rc, [])),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             rc = device.set_property_int(0xD192, 5)
 
         assert rc == bad_rc
         mock_publish.assert_called_once_with(
-            event_type=camera_events.PTP_WRITE_FAILED,
+            event_type=events.PTP_WRITE_FAILED,
             prop="0xD192",
             rc="0x2005",
         )
@@ -301,12 +301,12 @@ class TestOpenSessionRetry:
                 MagicMock(side_effect=[CameraConnectionError("timeout"), None]),
             ),
             patch.object(device, "_recv_response", return_value=_ok_response()),
-            patch.object(camera_events, "publish_event") as mock_publish,
+            patch.object(events, "publish_event") as mock_publish,
         ):
             device._open_session()
 
         assert any(
-            call.kwargs.get("event_type") == camera_events.PTP_READ_RETRY
+            call.kwargs.get("event_type") == events.PTP_READ_RETRY
             for call in mock_publish.call_args_list
         )
 

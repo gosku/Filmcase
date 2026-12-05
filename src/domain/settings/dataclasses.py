@@ -44,3 +44,4 @@ class AppSettings:
     sync_image_batch_size: int
     library_sync_interval_minutes: int
     library_ignored_directory_prefixes: tuple[str, ...]
+    logging_page_size: int

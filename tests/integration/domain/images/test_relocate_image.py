@@ -1,6 +1,6 @@
 import pytest
 
-from src.domain.images import events
+from src.services import events
 from src.domain.images.operations import relocate_image
 from tests.factories import ImageFactory
 

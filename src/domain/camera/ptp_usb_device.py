@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 import usb.core
 import usb.util
 
-from src.domain.camera import events as camera_events
+from src.services import events
 from src.domain.camera import ptp_device
 from src.domain.settings import queries as settings_queries
 
@@ -343,8 +343,8 @@ class PTPUSBDevice:
         try:
             data = self._get_prop_with_retry(code)
         except ptp_device.CameraConnectionError as e:
-            camera_events.publish_event(
-                event_type=camera_events.PTP_READ_FAILED,
+            events.publish_event(
+                event_type=events.PTP_READ_FAILED,
                 prop=f"0x{code:04X}",
                 error=str(e),
             )
@@ -361,8 +361,8 @@ class PTPUSBDevice:
             value = payload[0]
         else:
             value = 0
-        camera_events.publish_event(
-            event_type=camera_events.PTP_READ_SUCCEEDED,
+        events.publish_event(
+            event_type=events.PTP_READ_SUCCEEDED,
             prop=f"0x{code:04X}",
             value=value,
         )
@@ -377,16 +377,16 @@ class PTPUSBDevice:
         try:
             data = self._get_prop_with_retry(code)
         except ptp_device.CameraConnectionError as e:
-            camera_events.publish_event(
-                event_type=camera_events.PTP_READ_FAILED,
+            events.publish_event(
+                event_type=events.PTP_READ_FAILED,
                 prop=f"0x{code:04X}",
                 error=str(e),
             )
             raise
         time.sleep(self._prop_read_delay_s)
         value, _ = _decode_ptp_string(data, 12)
-        camera_events.publish_event(
-            event_type=camera_events.PTP_READ_SUCCEEDED,
+        events.publish_event(
+            event_type=events.PTP_READ_SUCCEEDED,
             prop=f"0x{code:04X}",
             value=value,
         )
@@ -457,14 +457,16 @@ class PTPUSBDevice:
                 self._check_rc(rc, "GetObject(backup)")
                 if not blob:
                     raise ptp_device.CameraConnectionError("GetObject returned no data")
-                camera_events.publish_event(
-                    event_type=camera_events.PTP_BACKUP_READ_SUCCEEDED,
+                events.publish_event(
+                    event_type=events.PTP_BACKUP_READ_SUCCEEDED,
+                    camera=self._camera_name,
                     size=len(blob),
                 )
                 return blob
             except ptp_device.CameraConnectionError as e:
-                camera_events.publish_event(
-                    event_type=camera_events.PTP_BACKUP_READ_FAILED,
+                events.publish_event(
+                    event_type=events.PTP_BACKUP_READ_FAILED,
+                    camera=self._camera_name,
                     attempt=f"{attempt + 1}/{self._prop_max_retries}",
                     error=str(e),
                 )
@@ -503,14 +505,16 @@ class PTPUSBDevice:
             if rc != _RC_OK:
                 raise ptp_device.CameraWriteError(_OC_SEND_OBJECT, len(blob), rc)
         except ptp_device.CameraWriteError as e:
-            camera_events.publish_event(
-                event_type=camera_events.PTP_BACKUP_RESTORE_FAILED,
+            events.publish_event(
+                event_type=events.PTP_BACKUP_RESTORE_FAILED,
+                camera=self._camera_name,
                 rc=f"0x{e.rc:04X}",
             )
             raise
         else:
-            camera_events.publish_event(
-                event_type=camera_events.PTP_BACKUP_RESTORE_SUCCEEDED,
+            events.publish_event(
+                event_type=events.PTP_BACKUP_RESTORE_SUCCEEDED,
+                camera=self._camera_name,
                 size=len(blob),
             )
         finally:
@@ -588,8 +592,8 @@ class PTPUSBDevice:
                 # port's camera.ptp_read.retry event. Published on every failed
                 # attempt (the last one included), so the count reflects how many
                 # reads the camera needed asking twice.
-                camera_events.publish_event(
-                    event_type=camera_events.PTP_READ_RETRY,
+                events.publish_event(
+                    event_type=events.PTP_READ_RETRY,
                     prop=f"0x{code:04X}",
                     attempt=f"{attempt + 1}/{self._prop_max_retries}",
                 )
@@ -654,13 +658,13 @@ class PTPUSBDevice:
         self._send(_data_packet(_OC_SET_DEVICE_PROP_VALUE, tx, payload))
         rc, _ = self._recv_response()
         if rc == _RC_OK:
-            camera_events.publish_event(
-                event_type=camera_events.PTP_WRITE_SUCCEEDED,
+            events.publish_event(
+                event_type=events.PTP_WRITE_SUCCEEDED,
                 prop=f"0x{code:04X}",
             )
             return 0
-        camera_events.publish_event(
-            event_type=camera_events.PTP_WRITE_FAILED,
+        events.publish_event(
+            event_type=events.PTP_WRITE_FAILED,
             prop=f"0x{code:04X}",
             rc=f"0x{rc:04X}",
         )
@@ -730,8 +734,8 @@ class PTPUSBDevice:
                 rc, _ = self._recv_response()
             except ptp_device.CameraConnectionError as e:
                 last_err = e
-                camera_events.publish_event(
-                    event_type=camera_events.PTP_READ_RETRY,
+                events.publish_event(
+                    event_type=events.PTP_READ_RETRY,
                     prop="OpenSession",
                     attempt=f"{attempt + 1}/{self._prop_max_retries}",
                 )

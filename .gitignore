@@ -25,8 +25,8 @@ src/config/env
 # .env.example is the tracked template.
 .env
 
-# Logs
-logs/
+# Logs (the runtime log directory at the repo root, not source packages named "logs")
+/logs/
 
 # Assets (images)
 assets/

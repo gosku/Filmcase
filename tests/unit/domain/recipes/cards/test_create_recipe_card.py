@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.cards import operations as card_operations
 from src.domain.recipes.cards.designs import classic as classic_design
 

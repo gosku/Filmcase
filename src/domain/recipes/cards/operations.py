@@ -12,7 +12,7 @@ from PIL import Image as PILImage
 from django.db import transaction
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.cards import rendering
 from src.domain.recipes.cards.designs import base as card_designs
 
@@ -154,6 +154,8 @@ def create_recipe_cards_zip(*, cards: Iterable[models.RecipeCard]) -> Path:
 
     events.publish_event(
         event_type=events.RECIPE_CARDS_ZIP_CREATED,
+        recipe_ids=[card.recipe_id for card in cards],
+        card_ids=[card.pk for card in cards],
         card_count=card_count,
         zip_path=str(zip_path),
     )

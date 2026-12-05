@@ -5,7 +5,7 @@ import pytest
 import qrcode  # type: ignore[import-untyped]
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes.cards import queries as card_queries
 from src.domain.recipes.dataclasses import RecipeImportOutcome

@@ -135,6 +135,19 @@ class TestFinalizeSyncRun:
 
         assert prune.call_args.kwargs["mode"] == models.SyncRun.PRUNE_MODE_FORCE
 
+    def test_passes_the_run_id_through(self, _no_other_folders):
+        run = _run()
+        with (
+            patch(_BEGIN, return_value=True),
+            patch(_GET_FOLDER, return_value="folder"),
+            patch(_PRUNE, return_value=_pruned()) as prune,
+            patch(_UNCOVER, return_value=_uncovered()),
+            patch(_COMPLETE),
+        ):
+            finalize_sync_run(run=run)
+
+        assert prune.call_args.kwargs["run_id"] == run.pk
+
     def test_defers_the_prune_while_another_folder_is_still_importing(self):
         run = _run()
         other = MagicMock(pk=2)

@@ -16,4 +16,7 @@ urlpatterns = [
     path("settings/camera-diagnostics/", camera_views.CameraDiagnostics.as_view(), name="camera-diagnostics"),
     path("settings/preferences/", settings_views.Preferences.as_view(), name="app-settings"),
     path("settings/thumbnails/generate/", settings_views.GenerateThumbnails.as_view(), name="settings-thumbnails-generate"),
+    path("settings/logging/", settings_views.Logging.as_view(), name="logging"),
+    path("settings/logging/events/stream/", settings_views.EventLogStream.as_view(), name="logging-events-stream"),
+    path("settings/logging/errors/stream/", settings_views.ErrorLogStream.as_view(), name="logging-errors-stream"),
 ]

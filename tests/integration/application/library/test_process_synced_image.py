@@ -6,7 +6,7 @@ import pytest
 
 from src.application.usecases.library.process_synced_image import process_synced_image
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from tests.factories import IgnoredImageFactory, LibraryFolderFactory, SyncRunFactory
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "fixtures" / "images"

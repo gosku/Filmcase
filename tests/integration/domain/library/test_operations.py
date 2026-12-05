@@ -1,7 +1,7 @@
 import pytest
 
 from src.data import models
-from src.domain.library import events
+from src.services import events
 from src.domain.library.operations import (
     FolderAlreadyInLibrary,
     SyncAlreadyInProgress,
@@ -467,7 +467,8 @@ class TestFailSyncRun:
         assert len(matching) == 1
         assert matching[0]["run_id"] == run.pk
         assert matching[0]["folder_id"] == run.folder_id
-        assert matching[0]["reason"] == "boom"
+        assert matching[0]["failure_reason"] == models.SyncRun.FAILED_FOLDER_MISSING
+        assert matching[0]["message"] == "boom"
 
 
 @pytest.mark.django_db
@@ -494,13 +495,14 @@ class TestInterruptActiveSyncRuns:
         assert completed.state == models.SyncRun.STATE_COMPLETED
 
     def test_publishes_event_with_count_when_runs_interrupted(self, captured_logs):
-        SyncRunFactory(state=models.SyncRun.STATE_SCANNING)
+        run = SyncRunFactory(state=models.SyncRun.STATE_SCANNING)
 
         interrupt_active_sync_runs()
 
         matching = [e for e in captured_logs if e.get("event_type") == events.LIBRARY_SYNC_RUN_INTERRUPTED]
         assert len(matching) == 1
         assert matching[0]["count"] == 1
+        assert matching[0]["run_ids"] == [run.pk]
 
     def test_publishes_nothing_when_no_active_runs(self, captured_logs):
         interrupt_active_sync_runs()

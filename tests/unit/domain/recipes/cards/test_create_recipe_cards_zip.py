@@ -5,14 +5,15 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.data import models
-from src.domain.images import events
+from src.services import events
 from src.domain.recipes.cards import operations as card_operations
 
 
-def _fake_card(*, pk: int, filepath: str) -> MagicMock:
+def _fake_card(*, pk: int, filepath: str, recipe_id: int = 0) -> MagicMock:
     card = MagicMock(spec=models.RecipeCard)
     card.pk = pk
     card.filepath = filepath
+    card.recipe_id = recipe_id
     return card
 
 
@@ -22,7 +23,7 @@ class TestCreateRecipeCardsZip:
     ) -> None:
         source = tmp_path / "card_1.jpg"
         source.write_bytes(b"jpeg-bytes")
-        card = _fake_card(pk=1, filepath=str(source))
+        card = _fake_card(pk=1, filepath=str(source), recipe_id=7)
 
         zip_path = card_operations.create_recipe_cards_zip(cards=[card])
 
@@ -33,6 +34,8 @@ class TestCreateRecipeCardsZip:
         assert len(zip_events) == 1
         assert zip_events[0]["card_count"] == 1
         assert zip_events[0]["zip_path"] == str(zip_path)
+        assert zip_events[0]["recipe_ids"] == [7]
+        assert zip_events[0]["card_ids"] == [1]
 
     def test_raises_when_card_file_missing(
         self, tmp_path: Path, captured_logs: list[dict]
