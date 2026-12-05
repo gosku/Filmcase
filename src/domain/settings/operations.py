@@ -59,6 +59,7 @@ def update_app_settings(*, values: AppSettings) -> None:
     config.SYNC_IMAGE_BATCH_SIZE = values.sync_image_batch_size
     config.LIBRARY_SYNC_INTERVAL_MINUTES = values.library_sync_interval_minutes
     config.LIBRARY_IGNORED_DIRECTORY_PREFIXES = _serialize_prefixes(values.library_ignored_directory_prefixes)
+    config.LOGGING_PAGE_SIZE = values.logging_page_size
 
     events.publish_event(
         event_type=events.APP_SETTINGS_UPDATED,
@@ -88,4 +89,5 @@ def update_app_settings(*, values: AppSettings) -> None:
         sync_image_batch_size=values.sync_image_batch_size,
         library_sync_interval_minutes=values.library_sync_interval_minutes,
         library_ignored_directory_prefixes=_serialize_prefixes(values.library_ignored_directory_prefixes),
+        logging_page_size=values.logging_page_size,
     )

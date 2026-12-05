@@ -88,6 +88,7 @@ STATIC_FILES_DIR = BASE_DIR / "src/interfaces/static"  # directory served at /st
 GALLERY_PAGE_SIZE: int = env.int("GALLERY_PAGE_SIZE", default=24)  # number of images shown per page in the gallery view
 RECIPE_EXPLORER_PAGE_SIZE: int = env.int("RECIPE_EXPLORER_PAGE_SIZE", default=24)  # number of recipes shown per page in the recipe explorer
 IMAGE_MAX_RATING: int = env.int("IMAGE_MAX_RATING", default=5)  # maximum star rating a user can assign to an image (1–N)
+LOGGING_PAGE_SIZE: int = env.int("LOGGING_PAGE_SIZE", default=500)  # log entries loaded per tab on the Settings > Logging page
 RECIPE_GRAPH_MIN_SIMILARITY: float = env.float("RECIPE_GRAPH_MIN_SIMILARITY", default=0.8)  # default similarity floor (0–1) for a recipe to appear in the per-recipe neighbourhood graph
 RECIPE_CARD_APERTURE_SCRIM_TOP_OPACITY: int = env.int("RECIPE_CARD_APERTURE_SCRIM_TOP_OPACITY", default=20)  # % opacity of the Aperture card's darkening scrim at the top (0–100)
 RECIPE_CARD_APERTURE_SCRIM_BOTTOM_OPACITY: int = env.int("RECIPE_CARD_APERTURE_SCRIM_BOTTOM_OPACITY", default=60)  # % opacity of the Aperture card's darkening scrim at the bottom (0–100)
@@ -235,6 +236,7 @@ CONSTANCE_CONFIG: dict[str, tuple[object, str, type]] = {
     "SYNC_IMAGE_BATCH_SIZE": (SYNC_IMAGE_BATCH_SIZE, "How many images are handed to the worker per batch during a library sync.", int),
     "LIBRARY_SYNC_INTERVAL_MINUTES": (LIBRARY_SYNC_INTERVAL_MINUTES, "Minutes between automatic re-scans of every library folder to pick up files added or removed on disk; 0 disables it. Requires the full-stack / Docker install, which runs the Celery beat scheduler; it has no effect on the lite / SQLite install.", int),
     "LIBRARY_IGNORED_DIRECTORY_PREFIXES": (LIBRARY_IGNORED_DIRECTORY_PREFIXES, "Comma-separated directory-name prefixes to skip during a scan and in the folder browser. A directory whose name starts with any of these is not descended into, so nothing inside it is imported or recorded as ignored (e.g. Synology '@eaDir', Windows '$RECYCLE.BIN'). The match is a plain prefix, so '@' also hides a folder named '@work'.", str),
+    "LOGGING_PAGE_SIZE": (LOGGING_PAGE_SIZE, "How many log entries each tab of the Logging page loads, most recent first. The page then live-updates with new entries as they are written.", int),
 }
 
 CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[str, ...]] = {
@@ -271,6 +273,7 @@ CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[str, ...]] = {
         "CAMERA_USB_TIMEOUT_MS",
         "CAMERA_RESTORE_TIMEOUT_MS",
     ),
+    "Logging": ("LOGGING_PAGE_SIZE",),
 }
 
 # The settings that are hidden on the Preferences page unless SHOW_ADVANCED_SETTINGS

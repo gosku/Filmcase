@@ -33,6 +33,7 @@ _ALL_VALUES = {
     "SYNC_IMAGE_BATCH_SIZE": 50,
     "LIBRARY_SYNC_INTERVAL_MINUTES": 90,
     "LIBRARY_IGNORED_DIRECTORY_PREFIXES": ".,@",
+    "LOGGING_PAGE_SIZE": 250,
 }
 
 
@@ -131,6 +132,12 @@ class TestGetCameraRestoreTimeoutMs:
             assert queries.get_camera_restore_timeout_ms() == 20000
 
 
+class TestGetLoggingPageSize:
+    def test_returns_the_stored_value(self) -> None:
+        with patch("src.domain.settings.queries.config", _fake_config(LOGGING_PAGE_SIZE=250)):
+            assert queries.get_logging_page_size() == 250
+
+
 class TestGetShowAdvancedSettings:
     def test_returns_the_stored_flag(self) -> None:
         with patch("src.domain.settings.queries.config", _fake_config(SHOW_ADVANCED_SETTINGS=False)):
@@ -169,4 +176,5 @@ class TestGetAppSettings:
             sync_image_batch_size=50,
             library_sync_interval_minutes=90,
             library_ignored_directory_prefixes=(".", "@"),
+            logging_page_size=250,
         )

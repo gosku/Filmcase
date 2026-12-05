@@ -32,6 +32,7 @@ def _valid_payload(**overrides: str) -> dict[str, str]:
         "sync_image_batch_size": "100",
         "library_sync_interval_minutes": "60",
         "library_ignored_directory_prefixes": ".,@",
+        "logging_page_size": "500",
     }
     payload.update(overrides)
     return payload
@@ -43,7 +44,7 @@ class TestPreferencesPage:
 
         assert response.status_code == 200
         body = response.content.decode()
-        for section in ("Camera", "Recipes", "Images", "Library"):
+        for section in ("Camera", "Recipes", "Images", "Library", "Logging"):
             assert section in body
         # The Preferences tab is highlighted in the settings sidebar.
         assert "settings-nav__item--active" in body
