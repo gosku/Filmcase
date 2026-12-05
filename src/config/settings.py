@@ -243,7 +243,14 @@ CONSTANCE_CONFIG: dict[str, tuple[object, str, type]] = {
     "LOGGING_PAGE_SIZE": (LOGGING_PAGE_SIZE, "How many log entries each tab of the Logging page loads, most recent first. The page then live-updates with new entries as they are written.", int),
 }
 
+# SHOW_ADVANCED_SETTINGS is the page-wide toggle, rendered as a standalone control
+# rather than inside a section, but constance still requires every CONSTANCE_CONFIG
+# key to appear in a fieldset (check E001). It lives in its own section here; the
+# Preferences view renders it separately and omits it from the grouped sections.
+CONSTANCE_ADVANCED_TOGGLE_KEY = "SHOW_ADVANCED_SETTINGS"
+
 CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[str, ...]] = {
+    "General": (CONSTANCE_ADVANCED_TOGGLE_KEY,),
     "Recipes": (
         "RECIPE_EXPLORER_PAGE_SIZE",
         "RECIPE_GRAPH_MIN_SIMILARITY",

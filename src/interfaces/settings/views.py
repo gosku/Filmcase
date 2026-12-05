@@ -91,14 +91,21 @@ class Preferences(generic.View):
         section rather than the template hard-coding a section name.
         """
         advanced_keys = django_settings.CONSTANCE_ADVANCED_SETTINGS
+        toggle_key = django_settings.CONSTANCE_ADVANCED_TOGGLE_KEY
         sections: list[_Fieldset] = []
         for title, keys in django_settings.CONSTANCE_CONFIG_FIELDSETS.items():
-            fields = [_Field(bound=form[key.lower()], is_advanced=key in advanced_keys) for key in keys]
+            # The page-wide advanced toggle is rendered as a standalone control, so
+            # it is dropped from the grouped sections even though its fieldset exists
+            # to satisfy constance's config/fieldset consistency check.
+            rendered_keys = tuple(key for key in keys if key != toggle_key)
+            if not rendered_keys:
+                continue
+            fields = [_Field(bound=form[key.lower()], is_advanced=key in advanced_keys) for key in rendered_keys]
             sections.append(
                 _Fieldset(
                     title=title,
                     fields=fields,
-                    show_thumbnail_action="THUMBNAIL_WIDTHS" in keys,
+                    show_thumbnail_action="THUMBNAIL_WIDTHS" in rendered_keys,
                     is_fully_advanced=all(field.is_advanced for field in fields),
                 )
             )
