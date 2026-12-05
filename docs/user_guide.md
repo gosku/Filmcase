@@ -417,7 +417,9 @@ simulation without leaving the page.
 Below it the sidebar lists every recipe in the graph, ordered by how many images you have
 shot with each. Clicking a name does exactly what clicking its node does. A **Named
 recipes only** switch above the list hides the recipes you have not named yet, which is
-usually most of them; the reference recipe always stays, named or not.
+usually most of them; the reference recipe always stays, named or not. Your choice is
+remembered, so it carries across the film-simulation graph, a recipe's own graph, and the
+links that open either of them (the **Graph** tab and a recipe's **View in graph** button).
 
 Most connections are drawn as solid lines, each carrying a small number: how many settings
 differ between the two recipes it joins. A **dashed** line is a warning: it means the recipe

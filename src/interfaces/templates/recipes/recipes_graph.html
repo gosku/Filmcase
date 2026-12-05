@@ -91,16 +91,25 @@
 
     var select = document.getElementById("film-sim-select");
 
+    // Remember the "Named recipes only" choice so links into the graph (the nav
+    // tab, the recipe detail's "View in graph") can carry it; see _top_nav.html.
+    function storeNamedOnly(named) {
+      try { localStorage.setItem("graphNamedOnly", named ? "1" : "0"); } catch (e) {}
+    }
+
     var graph = RecipeGraph.init({
       containerId: "cy",
       elements: initData.elements,
       rootId: initData.root_id,
       rootLabel: initData.root_label,
+      // Opening a node's own graph is a full navigation, so it carries the named
+      // choice as a query param the way the pinned links do.
       onSelectedGraphRequested: function (nodeId) {
-        window.location.href = "/recipes/graph/" + nodeId + "/";
+        window.location.href = "/recipes/graph/" + nodeId + "/" + (namedOnly ? "?named=1" : "");
       },
       onNamedOnlyChanged: function (nextNamedOnly) {
         namedOnly = nextNamedOnly;
+        storeNamedOnly(namedOnly);
         loadGraph(select.value, namedOnly, true);
       },
     });

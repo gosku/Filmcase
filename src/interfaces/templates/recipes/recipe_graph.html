@@ -98,6 +98,12 @@
     var namedOnly = initData.named_only;
     var minSimilarityPct = initData.min_similarity_pct;
 
+    // Remember the "Named recipes only" choice so links into the graph (the nav
+    // tab, the recipe detail's "View in graph") can carry it; see _top_nav.html.
+    function storeNamedOnly(named) {
+      try { localStorage.setItem("graphNamedOnly", named ? "1" : "0"); } catch (e) {}
+    }
+
     function graphUrl(recipeId, named, minPct) {
       var url = "/recipes/graph/" + recipeId + "/?min_similarity=" + minPct;
       return named ? url + "&named=1" : url;
@@ -131,6 +137,7 @@
       },
       onNamedOnlyChanged: function (nextNamedOnly) {
         namedOnly = nextNamedOnly;
+        storeNamedOnly(namedOnly);
         loadGraph(graph.getRootId(), namedOnly, minSimilarityPct);
       },
     });
