@@ -364,3 +364,36 @@
     document.body.addEventListener('htmx:afterSettle', pinGalleryLinks);
   }());
 </script>
+
+<script>
+  // Carry the stored "Named recipes only" preference into links that open a
+  // recipe graph, so the graph's first server render already matches it and no
+  // corrective reload is needed. The graph defaults named_only to off, so we pin
+  // ?named=1 only when the preference is on and otherwise drop any stale param,
+  // keeping URLs clean; other query params (e.g. film_sim, min_similarity) are
+  // preserved. Both the whole-film-simulation graph and the per-recipe graph sit
+  // under this path prefix, so a prefix match covers both. Re-run after htmx
+  // swaps so injected links (e.g. the recipe detail's "View in graph") are
+  // covered too.
+  (function () {
+    var graphPathPrefix = "{% url 'recipes-graph' %}";
+    function pinGraphLinks() {
+      var pref;
+      try { pref = localStorage.getItem('graphNamedOnly'); } catch (e) { return; }
+      document.querySelectorAll('a[href]').forEach(function (a) {
+        var url;
+        try { url = new URL(a.href, window.location.origin); } catch (e) { return; }
+        if (url.pathname.indexOf(graphPathPrefix) !== 0) return;
+        if (pref === '1') url.searchParams.set('named', '1');
+        else url.searchParams.delete('named');
+        a.setAttribute('href', url.pathname + url.search + url.hash);
+      });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', pinGraphLinks);
+    } else {
+      pinGraphLinks();
+    }
+    document.body.addEventListener('htmx:afterSettle', pinGraphLinks);
+  }());
+</script>
