@@ -175,6 +175,10 @@ CELERY_RESULT_BACKEND: str = env.str("CELERY_RESULT_BACKEND", default="rpc://")
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
+# Keep Django's LOGGING config (which routes errors to logs/errors.jsonl) in
+# force inside the worker instead of letting Celery replace the root logger, so
+# task failures are captured for the Logging page.
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 PROCESS_IMAGE_QUEUE: str = env.str("PROCESS_IMAGE_QUEUE", default="process-image")  # Celery queue name for image-processing tasks
 
 # Library sync hands image processing to the worker in batches, so a large import costs one broker
@@ -319,6 +323,21 @@ LOGGING = {
             "()": structlog.stdlib.ProcessorFormatter,
             "processor": structlog.processors.JSONRenderer(),
         },
+        # Like "json", but with a foreign_pre_chain so errors from stdlib loggers
+        # (django.request, Celery, third-party libraries) are stamped with a
+        # level, logger name and timestamp and have their traceback rendered into
+        # an "exception" field, matching the shape of our own structlog records.
+        "json_errors": {
+            "()": structlog.stdlib.ProcessorFormatter,
+            "processor": structlog.processors.JSONRenderer(),
+            "foreign_pre_chain": [
+                structlog.contextvars.merge_contextvars,
+                structlog.stdlib.add_log_level,
+                structlog.stdlib.add_logger_name,
+                structlog.processors.TimeStamper(fmt="iso"),
+                structlog.processors.format_exc_info,
+            ],
+        },
         "traceback": {
             "format": "[%(asctime)s] %(levelname)s %(name)s: %(message)s",
         },
@@ -328,6 +347,14 @@ LOGGING = {
             "class": "logging.FileHandler",
             "filename": LOG_DIR / "events.jsonl",
             "formatter": "json",
+        },
+        # Errors (ERROR and above) go to their own JSONL file, with tracebacks,
+        # so the Logging page's Errors tab can read them apart from the events.
+        "errors_file": {
+            "class": "logging.FileHandler",
+            "filename": LOG_DIR / "errors.jsonl",
+            "formatter": "json_errors",
+            "level": "ERROR",
         },
         "console": {
             "class": "logging.StreamHandler",
@@ -353,10 +380,18 @@ LOGGING = {
         # ADMINS, as in the container, a 500 is logged nowhere at all and the browser shows
         # only Django's stock error page. Route it somewhere it can actually be read.
         "django.request": {
-            "handlers": ["file", "traceback_console"],
+            "handlers": ["errors_file", "traceback_console"],
             "level": "ERROR",
             "propagate": False,
         },
+    },
+    # Anything logged at ERROR or above on a logger with no explicit route above
+    # (our own structlog.get_logger().exception calls, Celery task failures and
+    # third-party errors) lands in the errors file and still reaches the
+    # container log.
+    "root": {
+        "handlers": ["errors_file", "traceback_console"],
+        "level": "ERROR",
     },
 }
 
@@ -364,7 +399,9 @@ structlog.configure(
     processors=[
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.format_exc_info,
         structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
     ],
     logger_factory=structlog.stdlib.LoggerFactory(),
