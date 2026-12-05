@@ -74,7 +74,10 @@ class TestErrorSinkRouting:
     def test_root_routes_errors_to_the_errors_file(self) -> None:
         root = _logging()["root"]
         assert "errors_file" in root["handlers"]
-        assert root["level"] == "ERROR"
+        # The root level stays at WARNING (the stdlib default) so app-wide
+        # warnings are not suppressed; the errors_file handler is ERROR-level.
+        assert root["level"] == "WARNING"
+        assert _logging()["handlers"]["errors_file"]["level"] == "ERROR"
 
     def test_unhandled_request_errors_go_to_the_errors_file_not_the_events_file(self) -> None:
         request_logger = _logging()["loggers"]["django.request"]

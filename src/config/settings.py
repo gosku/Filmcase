@@ -385,13 +385,15 @@ LOGGING = {
             "propagate": False,
         },
     },
-    # Anything logged at ERROR or above on a logger with no explicit route above
-    # (our own structlog.get_logger().exception calls, Celery task failures and
-    # third-party errors) lands in the errors file and still reaches the
-    # container log.
+    # Catch-all for loggers with no explicit route above (our own
+    # structlog.get_logger().exception calls, Celery task failures and
+    # third-party logs). The level stays at WARNING, the stdlib default, so
+    # warnings are still emitted and not suppressed app-wide; the errors_file
+    # handler's own ERROR level is what keeps the errors file to errors only,
+    # while warnings and errors both still reach the container log.
     "root": {
         "handlers": ["errors_file", "traceback_console"],
-        "level": "ERROR",
+        "level": "WARNING",
     },
 }
 
