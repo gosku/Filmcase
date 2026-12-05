@@ -1,0 +1,274 @@
+{% extends "settings/base.html" %}
+
+{% block title %}Logging{% endblock %}
+
+{% block extra_head %}
+  <style>
+    .main-content { padding: 2rem; max-width: 1200px; }
+    .page-title { font-size: 1.25rem; font-weight: 700; color: var(--color-text-primary); margin-bottom: 0.35rem; }
+    .page-intro { font-size: 0.875rem; color: #6b7280; line-height: 1.5; margin-bottom: 1.25rem; max-width: 52rem; }
+
+    /* Tabs */
+    .log-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: #e1e7ed; margin-bottom: 1.25rem; }
+    .log-tab { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1.1rem; border: 0;
+      border-radius: 6px; font-family: inherit; font-size: 0.82rem; font-weight: 600; color: #6b7684; background: transparent; cursor: pointer; }
+    .log-tab--active { color: #fff; background: var(--color-accent); box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3); }
+    .log-tab__count { font-family: ui-monospace, monospace; font-size: 0.72rem; padding: 1px 7px; border-radius: 999px; background: #d4dbe3; color: #53606e; }
+    .log-tab--active .log-tab__count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+    .log-panel[hidden] { display: none; }
+
+    /* Toolbar */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; margin-bottom: 1rem; }
+    .field { display: flex; flex-direction: column; gap: 0.25rem; }
+    .field__lbl { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+    .select, .search { height: 38px; padding: 0 0.6rem; border: 1px solid var(--color-border); border-radius: 6px;
+      font-size: 0.85rem; background: var(--color-bg-page); color: var(--color-text-primary); font-family: inherit; }
+    .select { min-width: 220px; }
+    .search { width: 360px; max-width: 100%; }
+    .toolbar__spacer { flex: 1; }
+    .count { font-size: 0.8rem; color: #6b7280; padding-bottom: 0.5rem; }
+    .count b { color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+
+    /* Events table */
+    .tablewrap { border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden; background: var(--color-bg-page); }
+    .log-table { width: 100%; border-collapse: collapse; }
+    .log-table thead th { text-align: left; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+      color: #94a3b8; padding: 0.7rem 1rem; background: #f8fafc; border-bottom: 1px solid var(--color-border); }
+    .log-table th.sorted .arrow { color: var(--color-accent); }
+    .log-cell { padding: 0.7rem 1rem; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+    .log-table tbody tr:last-child .log-cell { border-bottom: 0; }
+    .log-table tbody tr:hover { background: #f8fafc; }
+    .log-cell--time { font-family: ui-monospace, monospace; font-size: 0.78rem; color: #6b7280; white-space: nowrap; }
+    .col-time { width: 165px; } .col-type { width: 290px; }
+
+    .etype { display: inline-flex; align-items: center; gap: 0.5rem; font-family: ui-monospace, monospace;
+      font-size: 0.8rem; font-weight: 600; color: var(--color-text-primary); }
+    .etype__sw { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; background: #94a3b8; }
+    .etype--camera .etype__sw { background: #2563eb; }
+    .etype--library .etype__sw { background: #0d9488; }
+    .etype--recipe .etype__sw { background: #7c3aed; }
+    .etype--image .etype__sw { background: #d97706; }
+    .etype--settings .etype__sw { background: #475569; }
+    .etype--task .etype__sw { background: #db2777; }
+
+    .kvs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .chip { font-family: ui-monospace, monospace; font-size: 0.76rem; padding: 2px 8px; border-radius: 5px;
+      background: var(--color-bg-surface); color: #6b7280; }
+    .chip__v { color: var(--color-text-primary); font-weight: 600; }
+    .chip--muted { font-style: italic; }
+
+    /* Error cards */
+    .errlist { display: flex; flex-direction: column; gap: 0.75rem; }
+    .err { border: 1px solid var(--color-border); border-left: 3px solid var(--color-accent); border-radius: 10px;
+      background: var(--color-bg-page); overflow: hidden; }
+    .err__head { display: flex; align-items: flex-start; gap: 0.9rem; width: 100%; text-align: left;
+      padding: 0.9rem 1.1rem; border: 0; background: transparent; font-family: inherit; }
+    button.err__head { cursor: pointer; }
+    .err__chev { margin-top: 0.15rem; color: #94a3b8; transition: transform 0.15s; flex-shrink: 0; }
+    .err--open .err__chev { transform: rotate(90deg); }
+    .err__head--static { padding-left: 1.1rem; }
+    .err__body { flex: 1; min-width: 0; }
+    .err__top { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+    .err__type { font-family: ui-monospace, monospace; font-size: 0.88rem; font-weight: 700; color: #b91c1c; }
+    .err__ts { font-family: ui-monospace, monospace; font-size: 0.76rem; color: #6b7280; margin-left: auto; white-space: nowrap; }
+    .err__msg { margin: 0.3rem 0 0.4rem; font-size: 0.9rem; color: var(--color-text-primary); line-height: 1.45; }
+    .err__loc { font-family: ui-monospace, monospace; font-size: 0.76rem; color: #6b7280; }
+    .err__trace { border-top: 1px solid var(--color-border); background: #0f172a; }
+    .err__trace[hidden] { display: none; }
+    .err__trace pre { margin: 0; padding: 1rem 1.2rem; overflow-x: auto; font-family: ui-monospace, monospace;
+      font-size: 0.76rem; line-height: 1.55; color: #e2e8f0; white-space: pre; }
+
+    .log-empty { padding: 1.5rem 1rem; font-size: 0.875rem; color: #6b7280; text-align: center; }
+    .log-empty[hidden] { display: none; }
+
+    @media (max-width: 768px) {
+      .main-content { padding: 1.25rem 1rem; }
+      .select, .search { width: 100%; min-width: 0; }
+      .field { flex: 1 1 100%; }
+    }
+  </style>
+{% endblock %}
+
+{% block settings_content %}
+  <div class="main-content">
+    <h1 class="page-title">Logging</h1>
+    <p class="page-intro">
+      Everything the app records, read from the log files on disk. Events are every published activity,
+      newest first; Errors are unhandled or logged exceptions with their tracebacks. Both update live as
+      new entries are written.
+    </p>
+
+    <div class="log-tabs" role="tablist" aria-label="Log type">
+      <button type="button" class="log-tab{% if not errors_active %} log-tab--active{% endif %}"
+              role="tab" aria-selected="{% if errors_active %}false{% else %}true{% endif %}" data-tab="events">
+        Events <span class="log-tab__count">{{ event_count }}</span>
+      </button>
+      <button type="button" class="log-tab{% if errors_active %} log-tab--active{% endif %}"
+              role="tab" aria-selected="{% if errors_active %}true{% else %}false{% endif %}" data-tab="errors">
+        Errors <span class="log-tab__count">{{ error_count }}</span>
+      </button>
+    </div>
+
+    {# ───────────────────────── Events ───────────────────────── #}
+    <section class="log-panel" data-panel="events"{% if errors_active %} hidden{% endif %}>
+      <div class="toolbar">
+        <div class="field">
+          <label class="field__lbl" for="event-type-filter">Event type</label>
+          <select class="select" id="event-type-filter">
+            <option value="">All event types</option>
+            {% for event_type in event_types %}
+              <option value="{{ event_type }}">{{ event_type }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__lbl" for="event-search">Filter by key or value</label>
+          <input class="search" id="event-search" type="search" placeholder="e.g. run_id=812 or Kodak Portra"
+                 autocomplete="off">
+        </div>
+        <div class="toolbar__spacer"></div>
+        <span class="count"><b data-events-visible>{{ event_count }}</b> shown</span>
+      </div>
+
+      <input type="hidden" id="events-cursor" name="after" value="{{ events_cursor }}">
+      <div class="tablewrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th class="col-time sorted">Time <span class="arrow">&#x25BC;</span></th>
+              <th class="col-type">Event type</th>
+              <th>Data</th>
+            </tr>
+          </thead>
+          <tbody id="events-body"
+                 hx-get="{% url 'logging-events-stream' %}"
+                 hx-trigger="every 5s"
+                 hx-include="#events-cursor"
+                 hx-target="#events-body"
+                 hx-swap="afterbegin">
+            {% include "settings/partials/_event_rows.html" %}
+          </tbody>
+        </table>
+        <p class="log-empty" data-empty="events" hidden></p>
+      </div>
+    </section>
+
+    {# ───────────────────────── Errors ───────────────────────── #}
+    <section class="log-panel" data-panel="errors"{% if not errors_active %} hidden{% endif %}>
+      <div class="toolbar">
+        <div class="field">
+          <label class="field__lbl" for="error-search">Search errors</label>
+          <input class="search" id="error-search" type="search" placeholder="exception type, message or module"
+                 autocomplete="off">
+        </div>
+        <div class="toolbar__spacer"></div>
+        <span class="count"><b data-errors-visible>{{ error_count }}</b> shown</span>
+      </div>
+
+      <input type="hidden" id="errors-cursor" name="after" value="{{ errors_cursor }}">
+      <div class="errlist" id="errors-body"
+           hx-get="{% url 'logging-errors-stream' %}"
+           hx-trigger="every 5s"
+           hx-include="#errors-cursor"
+           hx-target="#errors-body"
+           hx-swap="afterbegin">
+        {% include "settings/partials/_error_cards.html" %}
+      </div>
+      <p class="log-empty" data-empty="errors" hidden></p>
+    </section>
+  </div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script>
+    (function () {
+      // ── Tabs ──────────────────────────────────────────────────────────
+      var tabs = Array.prototype.slice.call(document.querySelectorAll(".log-tab"));
+      var panels = Array.prototype.slice.call(document.querySelectorAll(".log-panel"));
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var name = tab.dataset.tab;
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.classList.toggle("log-tab--active", active);
+            t.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          panels.forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+        });
+      });
+
+      // ── Event filtering ───────────────────────────────────────────────
+      var typeFilter = document.getElementById("event-type-filter");
+      var eventSearch = document.getElementById("event-search");
+      var eventsBody = document.getElementById("events-body");
+      var eventsVisible = document.querySelector("[data-events-visible]");
+      var eventsEmpty = document.querySelector('[data-empty="events"]');
+
+      function applyEventFilter() {
+        var type = typeFilter.value;
+        var term = eventSearch.value.trim().toLowerCase();
+        var rows = eventsBody.querySelectorAll(".log-row");
+        var shown = 0;
+        rows.forEach(function (row) {
+          var matchesType = !type || row.dataset.eventType === type;
+          var matchesTerm = !term || (row.dataset.search || "").indexOf(term) !== -1;
+          var visible = matchesType && matchesTerm;
+          row.hidden = !visible;
+          if (visible) { shown += 1; }
+        });
+        if (eventsVisible) { eventsVisible.textContent = shown; }
+        if (eventsEmpty) {
+          eventsEmpty.hidden = rows.length === 0 ? false : shown !== 0;
+          eventsEmpty.textContent = rows.length === 0 ? "No events recorded yet." : "No events match your filter.";
+        }
+      }
+
+      // ── Error filtering ───────────────────────────────────────────────
+      var errorSearch = document.getElementById("error-search");
+      var errorsBody = document.getElementById("errors-body");
+      var errorsVisible = document.querySelector("[data-errors-visible]");
+      var errorsEmpty = document.querySelector('[data-empty="errors"]');
+
+      function applyErrorFilter() {
+        var term = errorSearch.value.trim().toLowerCase();
+        var cards = errorsBody.querySelectorAll(".err");
+        var shown = 0;
+        cards.forEach(function (card) {
+          var visible = !term || (card.dataset.search || "").indexOf(term) !== -1;
+          card.hidden = !visible;
+          if (visible) { shown += 1; }
+        });
+        if (errorsVisible) { errorsVisible.textContent = shown; }
+        if (errorsEmpty) {
+          errorsEmpty.hidden = cards.length === 0 ? false : shown !== 0;
+          errorsEmpty.textContent = cards.length === 0 ? "No errors recorded." : "No errors match your search.";
+        }
+      }
+
+      typeFilter.addEventListener("change", applyEventFilter);
+      eventSearch.addEventListener("input", applyEventFilter);
+      errorSearch.addEventListener("input", applyErrorFilter);
+
+      // ── Expand / collapse a traceback ─────────────────────────────────
+      errorsBody.addEventListener("click", function (event) {
+        var head = event.target.closest(".err__head");
+        if (!head || head.classList.contains("err__head--static")) { return; }
+        var card = head.closest(".err");
+        var trace = card.querySelector(".err__trace");
+        var open = card.classList.toggle("err--open");
+        head.setAttribute("aria-expanded", open ? "true" : "false");
+        if (trace) { trace.hidden = !open; }
+      });
+
+      // ── Re-apply filters to rows the live poll prepends ───────────────
+      document.body.addEventListener("htmx:afterSwap", function (event) {
+        if (event.target.id === "events-body") { applyEventFilter(); }
+        if (event.target.id === "errors-body") { applyErrorFilter(); }
+      });
+
+      applyEventFilter();
+      applyErrorFilter();
+    })();
+  </script>
+{% endblock %}

@@ -1,3 +1,5 @@
+import datetime
+import json
 from collections.abc import Mapping
 from urllib.parse import urlencode
 
@@ -6,14 +8,21 @@ import attrs
 from django import http, shortcuts, urls
 from django.conf import settings as django_settings
 from django.forms.boundfield import BoundField
+from django.utils import timezone
 from django.views import generic
 
 from src.application.usecases.images import trigger_thumbnail_generation as trigger_thumbnail_generation_uc
+from src.application.usecases.logs import read_error_log as read_error_log_uc
+from src.application.usecases.logs import read_event_log as read_event_log_uc
 from src.application.usecases.settings import get_app_settings as get_app_settings_uc
 from src.application.usecases.settings import update_app_settings as update_app_settings_uc
+from src.domain.logs.dataclasses import ErrorLogEntry, EventLogEntry
 from src.interfaces import forms
 
 _TEMPLATE = "settings/preferences.html"
+_LOGGING_TEMPLATE = "settings/logging.html"
+_EVENT_ROWS_TEMPLATE = "settings/partials/_event_rows.html"
+_ERROR_CARDS_TEMPLATE = "settings/partials/_error_cards.html"
 
 
 class Preferences(generic.View):
@@ -119,6 +128,122 @@ class GenerateThumbnails(generic.View):
         return shortcuts.redirect(f"{urls.reverse('app-settings')}?{urlencode(params)}")
 
 
+class Logging(generic.View):
+    """
+    Show the log files on disk: a tab of published events and a tab of errors
+    with their tracebacks, newest first, each a bounded most-recent window that
+    then live-updates by polling for lines appended since.
+    """
+
+    def get(self, request: http.HttpRequest) -> http.HttpResponse:
+        events = read_event_log_uc.read_event_log()
+        errors = read_error_log_uc.read_error_log()
+        event_rows = [_EventRow.from_entry(entry) for entry in events.entries]
+        error_rows = [_ErrorRow.from_entry(entry) for entry in errors.entries]
+        requested_tab = request.GET.get("tab")
+        return shortcuts.render(
+            request,
+            _LOGGING_TEMPLATE,
+            {
+                "event_rows": event_rows,
+                "error_rows": error_rows,
+                "event_types": sorted({row.event_type for row in event_rows}),
+                "events_cursor": events.cursor,
+                "errors_cursor": errors.cursor,
+                "event_count": len(event_rows),
+                "error_count": len(error_rows),
+                "errors_active": requested_tab == "errors",
+                "active_tab": "logging",
+            },
+        )
+
+
+class EventLogStream(generic.View):
+    """
+    Return the event rows appended since the ``after`` byte offset, newest
+    first, for the Events tab's live updates.
+    """
+
+    def get(self, request: http.HttpRequest) -> http.HttpResponse:
+        page = read_event_log_uc.read_event_log(after_offset=_offset_param(request))
+        return shortcuts.render(
+            request,
+            _EVENT_ROWS_TEMPLATE,
+            {
+                "event_rows": [_EventRow.from_entry(entry) for entry in page.entries],
+                "events_cursor": page.cursor,
+                "with_cursor": True,
+            },
+        )
+
+
+class ErrorLogStream(generic.View):
+    """
+    Return the error cards appended since the ``after`` byte offset, newest
+    first, for the Errors tab's live updates.
+    """
+
+    def get(self, request: http.HttpRequest) -> http.HttpResponse:
+        page = read_error_log_uc.read_error_log(after_offset=_offset_param(request))
+        return shortcuts.render(
+            request,
+            _ERROR_CARDS_TEMPLATE,
+            {
+                "error_rows": [_ErrorRow.from_entry(entry) for entry in page.entries],
+                "errors_cursor": page.cursor,
+                "with_cursor": True,
+            },
+        )
+
+
+@attrs.frozen
+class _EventRow:
+    """A single event serialized for the template, with a lowercased
+    ``search_text`` the client filters against."""
+
+    timestamp: str
+    event_type: str
+    domain: str
+    data_items: tuple[tuple[str, str], ...]
+    search_text: str
+
+    @classmethod
+    def from_entry(cls, entry: EventLogEntry) -> "_EventRow":
+        items = tuple((key, _stringify(value)) for key, value in entry.data.items())
+        pairs = " ".join(f"{key} {value}" for key, value in items)
+        return cls(
+            timestamp=_format_timestamp(entry.timestamp),
+            event_type=entry.event_type,
+            domain=entry.event_type.split(".", 1)[0],
+            data_items=items,
+            search_text=f"{entry.event_type} {pairs}".lower(),
+        )
+
+
+@attrs.frozen
+class _ErrorRow:
+    """A single error serialized for the template, with a lowercased
+    ``search_text`` the client filters against."""
+
+    timestamp: str
+    exception_type: str
+    message: str
+    logger: str
+    traceback: str
+    search_text: str
+
+    @classmethod
+    def from_entry(cls, entry: ErrorLogEntry) -> "_ErrorRow":
+        return cls(
+            timestamp=_format_timestamp(entry.timestamp),
+            exception_type=entry.exception_type or "Error",
+            message=entry.message,
+            logger=entry.logger,
+            traceback=entry.traceback,
+            search_text=f"{entry.exception_type} {entry.message} {entry.logger}".lower(),
+        )
+
+
 @attrs.frozen
 class _Field:
     bound: BoundField
@@ -170,3 +295,30 @@ def _thumbnail_banner(request: http.HttpRequest) -> "_ThumbnailBanner | None":
             message = f"Queued {enqueued} thumbnails for generation."
         return _ThumbnailBanner(message=message, is_error=False)
     return None
+
+
+def _format_timestamp(moment: "datetime.datetime") -> str:
+    """Render a log timestamp in the configured timezone for display."""
+    return timezone.localtime(moment).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _stringify(value: object) -> str:
+    """
+    Render an event payload value for display. Strings are shown as-is;
+    everything else (numbers, booleans, lists) is rendered as compact JSON so
+    it reads the way it does in the log file.
+    """
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _offset_param(request: http.HttpRequest) -> "int | None":
+    """Read the ``after`` byte-offset cursor from a poll request, or None."""
+    raw = request.GET.get("after")
+    if raw is None:
+        return None
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return None
