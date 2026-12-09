@@ -7,7 +7,7 @@ import pytest
 from src.data import models
 from src.services import events
 from src.domain.images.queries import NoFilmSimulationError
-from src.domain.recipes.operations import get_or_create_recipe_from_filepath
+from src.domain.images.operations import get_or_create_recipe_from_filepath
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "fixtures" / "images"
 FIXTURE_IMAGE = str(FIXTURES_DIR / "XS107114.JPG")

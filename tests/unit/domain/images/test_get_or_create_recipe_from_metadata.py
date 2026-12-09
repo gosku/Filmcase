@@ -4,7 +4,7 @@ import pytest
 
 from src.services import events
 from src.domain.images.dataclasses import ImageExifData
-from src.domain.recipes.operations import get_or_create_recipe_from_metadata
+from src.domain.images.operations import get_or_create_recipe_from_metadata
 
 # ImageExifData with valid values for all fields consumed by exif_to_recipe.
 METADATA = ImageExifData(

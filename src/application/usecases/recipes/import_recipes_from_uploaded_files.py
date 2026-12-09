@@ -5,7 +5,7 @@ from src.data import models
 from src.domain.images import recipe_values
 from src.domain.images.queries import NoFilmSimulationError
 from src.domain.recipes import dataclasses as recipe_dataclasses
-from src.domain.recipes import operations
+from src.domain.images import operations as image_operations
 from src.domain.recipes import validation as recipe_validation
 
 
@@ -35,7 +35,7 @@ def import_recipes_from_uploaded_files(
             with tempfile.NamedTemporaryFile(suffix=".jpg", dir="/tmp/", delete=False) as tmp:
                 tmp.write(file.content)
                 tmp_path = tmp.name
-            recipe, _ = operations.get_or_create_recipe_from_filepath(filepath=tmp_path)
+            recipe, _ = image_operations.get_or_create_recipe_from_filepath(filepath=tmp_path)
             imported.append(recipe)
         except (NoFilmSimulationError, recipe_validation.InvalidFujifilmRecipeData, recipe_values.InvalidWhiteBalance):
             failed.append(file.name)
