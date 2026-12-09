@@ -10,14 +10,14 @@ from src.application.usecases.recipes.update_recipe_manually import (
     RecipeCannotBeEditedError,
     update_recipe_manually,
 )
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes.validation import InvalidFujifilmRecipeData
 
 _OP = "src.application.usecases.recipes.update_recipe_manually.recipe_operations.update_recipe"
 
 
-def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
+def _make_data(**overrides: object) -> recipe_dataclasses.FujifilmRecipeData:
     base: dict[str, object] = dict(
         film_simulation="Provia",
         d_range_priority="Off",
@@ -36,7 +36,7 @@ def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
         color="0",
     )
     base.update(overrides)
-    return image_dataclasses.FujifilmRecipeData(**base)
+    return recipe_dataclasses.FujifilmRecipeData(**base)
 
 
 class TestUpdateRecipeManually:

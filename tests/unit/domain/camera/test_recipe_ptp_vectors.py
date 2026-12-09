@@ -21,7 +21,7 @@ import pytest
 
 from src.domain.camera import queries as camera_queries
 from src.domain.camera import validation
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 
 VECTORS_PATH = pathlib.Path(__file__).parents[3] / "fixtures" / "camera" / "recipe_ptp_vectors.json"
 
@@ -31,10 +31,10 @@ _VECTORS = _FIXTURE["vectors"]
 _BASE_RECIPE = next(v for v in _VECTORS if v["name"] == "named_white_balance")["recipe"]
 
 
-def _recipe_from_vector(vector: dict) -> image_dataclasses.FujifilmRecipeData:
+def _recipe_from_vector(vector: dict) -> recipe_dataclasses.FujifilmRecipeData:
     fields = dict(vector["recipe"])
     fields["sensors"] = tuple(fields.get("sensors") or ())
-    return image_dataclasses.FujifilmRecipeData(**fields)
+    return recipe_dataclasses.FujifilmRecipeData(**fields)
 
 
 class TestRecipePTPVectors:
@@ -168,7 +168,7 @@ class TestValidationVectors:
         # function the browser does: it receives plain JSON and has no
         # constructor checks, so validate_recipe_for_camera is all that stands
         # between a bad name and the camera there.
-        recipe = image_dataclasses.FujifilmRecipeData(**{**fields, "name": "placeholder"})
+        recipe = recipe_dataclasses.FujifilmRecipeData(**{**fields, "name": "placeholder"})
         object.__setattr__(recipe, "name", fields["name"])
 
         try:

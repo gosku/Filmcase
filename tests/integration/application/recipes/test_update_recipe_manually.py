@@ -4,11 +4,11 @@ import pytest
 
 from src.application.usecases.recipes import update_recipe_manually as uc
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from tests.factories import FujifilmRecipeFactory, ImageFactory
 
 
-def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
+def _make_data(**overrides: object) -> recipe_dataclasses.FujifilmRecipeData:
     base: dict[str, object] = dict(
         film_simulation="Provia",
         d_range_priority="Off",
@@ -28,7 +28,7 @@ def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
         name="Updated",
     )
     base.update(overrides)
-    return image_dataclasses.FujifilmRecipeData(**base)
+    return recipe_dataclasses.FujifilmRecipeData(**base)
 
 
 @pytest.mark.django_db

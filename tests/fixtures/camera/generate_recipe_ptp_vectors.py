@@ -30,7 +30,7 @@ import attrs  # noqa: E402
 
 from src.domain.camera import queries as camera_queries  # noqa: E402
 from src.domain.camera import validation as camera_validation  # noqa: E402
-from src.domain.images import dataclasses as image_dataclasses  # noqa: E402
+from src.domain.recipes import dataclasses as recipe_dataclasses  # noqa: E402
 from src.domain.recipes import normalization  # noqa: E402
 
 OUT = pathlib.Path(__file__).with_name("recipe_ptp_vectors.json")
@@ -193,7 +193,7 @@ def _validation_outcome(fields: dict[str, object]) -> str:
     # function: the browser receives plain JSON and has no constructor checks,
     # so validate_recipe_for_camera is the only thing standing between a bad
     # name and the camera there.
-    recipe = image_dataclasses.FujifilmRecipeData(**{**fields, "name": "placeholder"})
+    recipe = recipe_dataclasses.FujifilmRecipeData(**{**fields, "name": "placeholder"})
     object.__setattr__(recipe, "name", fields["name"])
     try:
         camera_validation.validate_recipe_for_camera(recipe)
@@ -206,7 +206,7 @@ def build() -> dict[str, object]:
     vectors = []
     for name, why, overrides in CASES:
         fields = {**BASE, **overrides}
-        recipe = image_dataclasses.FujifilmRecipeData(**fields)  # type: ignore[arg-type]
+        recipe = recipe_dataclasses.FujifilmRecipeData(**fields)  # type: ignore[arg-type]
         # Normalized, because that is what the payload endpoint serves and
         # therefore what the client's conversion actually receives.
         recipe = normalization.normalize_recipe_data(recipe)

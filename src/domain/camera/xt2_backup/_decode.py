@@ -9,7 +9,7 @@ from __future__ import annotations
 from src.data.camera import constants
 from src.data.camera import constants_xt2 as xt2
 from src.domain.camera import queries as camera_queries
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 
 
 def _signed(value: int) -> str:
@@ -55,7 +55,7 @@ def decode_slot_states(blob: bytes) -> list[camera_queries.SlotState]:
     return states
 
 
-def decode_slot_recipe(blob: bytes, slot_index: int) -> image_dataclasses.FujifilmRecipeData:
+def decode_slot_recipe(blob: bytes, slot_index: int) -> recipe_dataclasses.FujifilmRecipeData:
     """
     Decode one custom slot (1-based) into a FujifilmRecipeData.
 
@@ -80,7 +80,7 @@ def decode_slot_recipe(blob: bytes, slot_index: int) -> image_dataclasses.Fujifi
     color_value = xt2.COLOR_VALUE_BY_BYTE.get(blob[base + xt2.OFF_COLOR])
     color = "" if is_bw or color_value is None else _signed(color_value)
 
-    return image_dataclasses.FujifilmRecipeData(
+    return recipe_dataclasses.FujifilmRecipeData(
         name=_slot_name(blob, base),
         film_simulation=sim_name,
         white_balance=white_balance,

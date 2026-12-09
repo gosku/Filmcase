@@ -15,7 +15,7 @@ import re
 import attrs
 
 from src.data.camera import constants_xt2 as xt2
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 
 _EMPTY_OR_NA: frozenset[str] = frozenset(("", "N/A"))
 _KELVIN_RE: re.Pattern[str] = re.compile(r"^(\d+)K$")
@@ -83,7 +83,7 @@ def _snap_kelvin(kelvin: int) -> int:
     return min(xt2.KELVIN_STEPS, key=lambda step: abs(step - kelvin))
 
 
-def _dropped_fields(recipe: image_dataclasses.FujifilmRecipeData) -> tuple[str, ...]:
+def _dropped_fields(recipe: recipe_dataclasses.FujifilmRecipeData) -> tuple[str, ...]:
     dropped: list[str] = []
     if recipe.clarity not in _EMPTY_OR_NA and recipe.clarity not in ("0", None):
         dropped.append("Clarity")
@@ -104,7 +104,7 @@ def _dropped_fields(recipe: image_dataclasses.FujifilmRecipeData) -> tuple[str, 
     return tuple(dropped)
 
 
-def _map_white_balance(recipe: image_dataclasses.FujifilmRecipeData) -> tuple[str, int | None]:
+def _map_white_balance(recipe: recipe_dataclasses.FujifilmRecipeData) -> tuple[str, int | None]:
     wb = recipe.white_balance
     kelvin_match = _KELVIN_RE.match(wb)
     if kelvin_match:
@@ -114,7 +114,7 @@ def _map_white_balance(recipe: image_dataclasses.FujifilmRecipeData) -> tuple[st
     return wb, None
 
 
-def map_recipe(recipe: image_dataclasses.FujifilmRecipeData) -> Xt2Mapping:
+def map_recipe(recipe: recipe_dataclasses.FujifilmRecipeData) -> Xt2Mapping:
     """
     Map *recipe* to the X-T2 capability subset.
 

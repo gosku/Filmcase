@@ -222,7 +222,7 @@ def move_recipe_to_version_line(
 @transaction.atomic
 def get_or_create_recipe_from_data(
     *,
-    data: image_dataclasses.FujifilmRecipeData,
+    data: recipe_dataclasses.FujifilmRecipeData,
     group_id: int | None = None,
 ) -> tuple[models.FujifilmRecipe, bool]:
     """
@@ -348,7 +348,7 @@ def get_or_create_recipe_from_data(
 
 def get_or_create_recipe_and_backfill_name(
     *,
-    data: image_dataclasses.FujifilmRecipeData,
+    data: recipe_dataclasses.FujifilmRecipeData,
     group_id: int | None = None,
 ) -> tuple[models.FujifilmRecipe, recipe_dataclasses.RecipeImportOutcome]:
     """
@@ -510,7 +510,7 @@ def set_recipe_name(*, recipe: models.FujifilmRecipe, name: str) -> None:
         RecipeNameValidationError: If the name is empty, longer than
             RECIPE_NAME_MAX_LEN, or contains non-ASCII characters.
     """
-    if not name or len(name) > image_dataclasses.RECIPE_NAME_MAX_LEN or not name.isascii():
+    if not name or len(name) > recipe_dataclasses.RECIPE_NAME_MAX_LEN or not name.isascii():
         raise RecipeNameValidationError(name)
     recipe.set_name(name=name)
     events.publish_event(
@@ -594,7 +594,7 @@ class RecipeSettingsConflictError(Exception):
     recipe_id: int
 
 
-def update_recipe(*, recipe: models.FujifilmRecipe, data: image_dataclasses.FujifilmRecipeData) -> None:
+def update_recipe(*, recipe: models.FujifilmRecipe, data: recipe_dataclasses.FujifilmRecipeData) -> None:
     """
     Update an existing FujifilmRecipe from the given data.
 

@@ -3,7 +3,7 @@ import json
 import attrs
 import pytest
 
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import queries as recipe_queries
 from tests.factories import FujifilmRecipeFactory
 
@@ -34,7 +34,7 @@ class TestRecipeCameraPayloadView:
 
         payload = json.loads(client.get(_url(recipe.id)).content)
 
-        expected = {f.name for f in attrs.fields(image_dataclasses.FujifilmRecipeData)}
+        expected = {f.name for f in attrs.fields(recipe_dataclasses.FujifilmRecipeData)}
         assert set(payload) == expected
 
     def test_matches_what_the_server_side_push_would_convert(self, client):

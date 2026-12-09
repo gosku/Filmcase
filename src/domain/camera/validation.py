@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 from src.domain.camera import profiles
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 
 _KELVIN_RE: re.Pattern[str] = re.compile(r"^\d+K$")
 
@@ -44,7 +44,7 @@ class RecipeValidationError(ValueError):
 # ---------------------------------------------------------------------------
 
 
-def validate_recipe_for_camera(recipe: image_dataclasses.FujifilmRecipeData) -> None:
+def validate_recipe_for_camera(recipe: recipe_dataclasses.FujifilmRecipeData) -> None:
     """
     Validate that every field in *recipe* is acceptable to a per-property camera.
 
@@ -64,7 +64,7 @@ def validate_recipe_for_camera(recipe: image_dataclasses.FujifilmRecipeData) -> 
 
 
 def validate_recipe_for_profile(
-    recipe: image_dataclasses.FujifilmRecipeData,
+    recipe: recipe_dataclasses.FujifilmRecipeData,
     *,
     profile: profiles.CameraProfile,
 ) -> None:
@@ -86,7 +86,7 @@ def validate_recipe_for_profile(
     # --- name: required for writing; must be non-blank ASCII ≤25 chars ---
     if not recipe.name or not recipe.name.strip():
         raise RecipeValidationError("name", recipe.name)
-    if len(recipe.name) > image_dataclasses.RECIPE_NAME_MAX_LEN:
+    if len(recipe.name) > recipe_dataclasses.RECIPE_NAME_MAX_LEN:
         raise RecipeValidationError("name", recipe.name)
     if not recipe.name.isascii():
         raise RecipeValidationError("name", recipe.name)
@@ -165,7 +165,7 @@ def validate_recipe_for_profile(
 # ---------------------------------------------------------------------------
 
 
-def _validate_int_str(recipe: image_dataclasses.FujifilmRecipeData, field: str) -> None:
+def _validate_int_str(recipe: recipe_dataclasses.FujifilmRecipeData, field: str) -> None:
     value = getattr(recipe, field)
     if value is None or value in _EMPTY_OR_NA:
         return
@@ -175,7 +175,7 @@ def _validate_int_str(recipe: image_dataclasses.FujifilmRecipeData, field: str) 
         raise RecipeValidationError(field, value)
 
 
-def _validate_float_str(recipe: image_dataclasses.FujifilmRecipeData, field: str) -> None:
+def _validate_float_str(recipe: recipe_dataclasses.FujifilmRecipeData, field: str) -> None:
     value = getattr(recipe, field)
     if value is None or value in _EMPTY_OR_NA:
         return

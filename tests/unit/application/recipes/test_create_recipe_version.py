@@ -8,14 +8,14 @@ from src.application.usecases.recipes.create_recipe_version import (
     VersionLineGroupNotFoundError,
     create_recipe_version,
 )
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes.validation import InvalidFujifilmRecipeData
 
 _OP = "src.application.usecases.recipes.create_recipe_version.recipe_operations.get_or_create_recipe_from_data"
 
 
-def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
+def _make_data(**overrides: object) -> recipe_dataclasses.FujifilmRecipeData:
     base: dict[str, object] = dict(
         film_simulation="Provia",
         d_range_priority="Off",
@@ -34,7 +34,7 @@ def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
         color="0",
     )
     base.update(overrides)
-    return image_dataclasses.FujifilmRecipeData(**base)
+    return recipe_dataclasses.FujifilmRecipeData(**base)
 
 
 class TestCreateRecipeVersion:

@@ -22,7 +22,7 @@ from src.data.camera.constants import (
     WHITE_BALANCE_TO_PTP,
 )
 from src.domain.camera.validation import RecipeValidationError, validate_recipe_for_camera
-from src.domain.images.dataclasses import FujifilmRecipeData
+from src.domain.recipes.dataclasses import FujifilmRecipeData
 
 
 # ---------------------------------------------------------------------------

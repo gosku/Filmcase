@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from src.data.camera.constants import DRANGE_MODE_TO_PTP, FILM_SIMULATION_TO_PTP, PTP_TO_FILM_SIMULATION
 from src.domain.camera.queries import recipe_to_ptp_values
-from src.domain.images.dataclasses import FujifilmRecipeData
+from src.domain.recipes.dataclasses import FujifilmRecipeData
 
 
 def _make_recipe(**overrides: object) -> FujifilmRecipeData:

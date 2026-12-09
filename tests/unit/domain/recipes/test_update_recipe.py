@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.services import events
 from src.domain.recipes import normalization as recipe_normalization
 from src.domain.recipes import operations
@@ -20,7 +20,7 @@ def _noop_atomic(*args: object, **kwargs: object):
     yield
 
 
-def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
+def _make_data(**overrides: object) -> recipe_dataclasses.FujifilmRecipeData:
     base: dict[str, object] = dict(
         film_simulation="Provia",
         d_range_priority="Off",
@@ -40,10 +40,10 @@ def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
         name="My Recipe",
     )
     base.update(overrides)
-    return image_dataclasses.FujifilmRecipeData(**base)
+    return recipe_dataclasses.FujifilmRecipeData(**base)
 
 
-def _make_normalized(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
+def _make_normalized(**overrides: object) -> recipe_dataclasses.FujifilmRecipeData:
     """Return a normalized FujifilmRecipeData — suitable as a recipe_from_db return value."""
     return recipe_normalization.normalize_recipe_data(_make_data(**overrides))
 

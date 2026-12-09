@@ -1,7 +1,7 @@
 import pytest
 
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.services import events
 from src.domain.recipes.dataclasses import RecipeImportOutcome
 from src.domain.recipes.operations import (
@@ -10,7 +10,7 @@ from src.domain.recipes.operations import (
 )
 
 
-def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
+def _make_data(**overrides: object) -> recipe_dataclasses.FujifilmRecipeData:
     base = dict(
         film_simulation="Provia",
         d_range_priority="Off",
@@ -29,7 +29,7 @@ def _make_data(**overrides: object) -> image_dataclasses.FujifilmRecipeData:
         color="0",
     )
     base.update(overrides)
-    return image_dataclasses.FujifilmRecipeData(**base)  # type: ignore[arg-type]  # test helper merges typed defaults with arbitrary overrides via dict
+    return recipe_dataclasses.FujifilmRecipeData(**base)  # type: ignore[arg-type]  # test helper merges typed defaults with arbitrary overrides via dict
 
 
 @pytest.mark.django_db

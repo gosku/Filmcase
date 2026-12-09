@@ -3,7 +3,7 @@ from __future__ import annotations
 import attrs
 
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes import validation as recipe_validation
 
@@ -41,7 +41,7 @@ class InvalidRecipeDataError(Exception):
 def update_recipe_manually(
     *,
     recipe: models.FujifilmRecipe,
-    data: image_dataclasses.FujifilmRecipeData,
+    data: recipe_dataclasses.FujifilmRecipeData,
 ) -> models.FujifilmRecipe:
     """
     Update an existing recipe with the given data.

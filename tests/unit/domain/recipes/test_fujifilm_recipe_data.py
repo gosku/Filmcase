@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.domain.images.dataclasses import FujifilmRecipeData
+from src.domain.recipes.dataclasses import FujifilmRecipeData
 
 
 def _minimal_fields(**overrides: object) -> dict[str, object]:

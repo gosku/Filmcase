@@ -9,7 +9,7 @@ import zxingcpp  # type: ignore[import-not-found]
 from PIL import Image as PILImage
 
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import constants as recipe_constants
 from src.domain.recipes import normalization as recipe_normalization
 from src.domain.recipes import queries as recipe_queries
@@ -416,7 +416,7 @@ def _signed_decimal_or_none(value: int | float | None) -> str | None:
 
 def get_recipe_data_from_qr_recipe(
     *, qr_recipe: card_dataclasses.QRFujifilmRecipe, image_path: str,
-) -> image_dataclasses.FujifilmRecipeData:
+) -> recipe_dataclasses.FujifilmRecipeData:
     """
     Translate a decoded QRFujifilmRecipe into a FujifilmRecipeData.
 
@@ -441,7 +441,7 @@ def get_recipe_data_from_qr_recipe(
     """
     try:
         return recipe_normalization.normalize_recipe_data(
-            image_dataclasses.FujifilmRecipeData(
+            recipe_dataclasses.FujifilmRecipeData(
                 name=qr_recipe.name or "",
                 film_simulation=qr_recipe.film_simulation,
                 grain_roughness=qr_recipe.grain_roughness,

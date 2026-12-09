@@ -1,7 +1,7 @@
 """Unit tests for src.domain.recipes.validation.validate_recipe_data."""
 import pytest
 
-from src.domain.images.dataclasses import FujifilmRecipeData
+from src.domain.recipes.dataclasses import FujifilmRecipeData
 from src.domain.recipes.validation import InvalidFujifilmRecipeData, validate_recipe_data
 
 

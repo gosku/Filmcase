@@ -43,7 +43,7 @@ from django.conf import settings  # noqa: E402
 
 from src.application.usecases.camera import push_recipe as push_recipe_uc  # noqa: E402
 from src.domain.camera import ptp_device  # noqa: E402
-from src.domain.images import dataclasses as image_dataclasses  # noqa: E402
+from src.domain.recipes import dataclasses as recipe_dataclasses  # noqa: E402
 from src.domain.recipes import queries as recipe_queries  # noqa: E402
 from tests.fakes import FakePTPDevice  # noqa: E402
 
@@ -209,7 +209,7 @@ def _build_device(behaviour: dict[str, object]) -> _Recording:
 def _run(recipe_name: str, behaviour: dict[str, object]) -> dict[str, object]:
     fields = dict(next(v for v in RECIPES["vectors"] if v["name"] == recipe_name)["recipe"])
     fields["sensors"] = tuple(fields.get("sensors") or ())
-    data = image_dataclasses.FujifilmRecipeData(**fields)
+    data = recipe_dataclasses.FujifilmRecipeData(**fields)
 
     for name, value in PUSH_SETTINGS.items():
         setattr(settings, name, value)

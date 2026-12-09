@@ -3,7 +3,7 @@ from __future__ import annotations
 import attrs
 
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes import validation as recipe_validation
 
@@ -38,7 +38,7 @@ class VersionLineGroupNotFoundError(Exception):
 
 def create_recipe_version(
     *,
-    data: image_dataclasses.FujifilmRecipeData,
+    data: recipe_dataclasses.FujifilmRecipeData,
     group_id: int,
 ) -> models.FujifilmRecipe:
     """
