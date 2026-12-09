@@ -14,7 +14,7 @@ from django.db.models import Case, Count, IntegerField, Max, Min, OuterRef, Q, S
 from django.db.models.functions import Lower, TruncMonth
 
 from src.data import models
-from src.domain.images import filter_queries
+from src.domain.recipes import filter_queries
 from src.domain.recipes import normalization as recipe_normalization
 from src.domain.recipes import sensors as recipe_sensors
 from src.domain.recipes import similarity as recipe_similarity

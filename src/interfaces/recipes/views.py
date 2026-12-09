@@ -28,7 +28,7 @@ from src.application.usecases.recipes import preview_recipe_card as preview_reci
 from src.application.usecases.recipes import remove_recipes as remove_recipes_uc
 from src.application.usecases.recipes import update_recipe_manually as update_recipe_manually_uc
 from src.data import models
-from src.domain.images import filter_queries
+from src.domain.recipes import filter_queries
 from src.domain.images import queries as image_queries
 from src.domain.recipes import constants as recipe_constants
 from src.domain.recipes import dataclasses as recipe_dataclasses

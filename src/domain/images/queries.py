@@ -18,7 +18,7 @@ from src.data.camera import constants as camera_constants
 from src.domain.images import custom_wb
 from src.domain.images import dataclasses as image_dataclasses
 from src.domain.recipes import dataclasses as recipe_dataclasses
-from src.domain.images import filter_queries
+from src.domain.recipes import filter_queries
 from src.domain.images import recipe_values
 from src.domain.recipes import constants as recipe_constants
 from src.domain.recipes import normalization as recipe_normalization
