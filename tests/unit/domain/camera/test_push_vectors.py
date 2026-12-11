@@ -22,7 +22,7 @@ import pytest
 from src.application.usecases.camera import push_recipe as push_recipe_uc
 from src.data.camera import constants
 from src.domain.camera import ptp_device
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import queries as recipe_queries
 from tests.fakes import FakePTPDevice
 
@@ -86,7 +86,7 @@ def _replay(scenario: dict, settings, monkeypatch) -> dict:
         next(v for v in _RECIPES["vectors"] if v["name"] == scenario["recipe"])["recipe"]
     )
     fields["sensors"] = tuple(fields.get("sensors") or ())
-    data = image_dataclasses.FujifilmRecipeData(**fields)
+    data = recipe_dataclasses.FujifilmRecipeData(**fields)
 
     for name, value in _PUSH["settings"].items():
         setattr(settings, name, value)

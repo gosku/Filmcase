@@ -15,7 +15,7 @@ import pytest
 from src.data.camera import constants
 from src.domain.camera import ptp_device
 from src.domain.camera import queries as camera_queries
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 
 
 def _camera_setting_names() -> set[str]:
@@ -147,4 +147,4 @@ class TestClientCameraEncodings:
         assert result.prop_ping == constants.PROP_PING
         assert result.prop_slot_cursor == constants.PROP_SLOT_CURSOR
         assert result.prop_slot_name == constants.PROP_SLOT_NAME
-        assert result.recipe_name_max_len == image_dataclasses.RECIPE_NAME_MAX_LEN
+        assert result.recipe_name_max_len == recipe_dataclasses.RECIPE_NAME_MAX_LEN

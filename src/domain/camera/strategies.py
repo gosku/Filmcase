@@ -32,14 +32,14 @@ from src.domain.camera import profiles
 from src.domain.camera import ptp_device
 from src.domain.camera import queries as camera_queries
 from src.domain.camera import validation
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.settings import queries as settings_queries
 
 _T = TypeVar("_T")
 
 # A recipe paired with the 1-based slot it will be written to, for a collection
 # push.
-CollectionAssignment: TypeAlias = tuple[int, image_dataclasses.FujifilmRecipeData]
+CollectionAssignment: TypeAlias = tuple[int, recipe_dataclasses.FujifilmRecipeData]
 
 # Maps a PTP property code back to its readable name, for RecipeWriteError.
 _CODE_TO_PROP_NAME: dict[int, str] = {
@@ -163,7 +163,7 @@ class CameraStrategy(Protocol):
         """
         ...
 
-    def validate_recipe(self, recipe: image_dataclasses.FujifilmRecipeData) -> None:
+    def validate_recipe(self, recipe: recipe_dataclasses.FujifilmRecipeData) -> None:
         """
         Validate a recipe against this model's capabilities.
 
@@ -174,7 +174,7 @@ class CameraStrategy(Protocol):
     def push_recipe(
         self,
         device: ptp_device.PTPDevice,
-        recipe: image_dataclasses.FujifilmRecipeData,
+        recipe: recipe_dataclasses.FujifilmRecipeData,
         *,
         slot_index: int,
     ) -> None:
@@ -205,7 +205,7 @@ class CameraStrategy(Protocol):
     def plan_feasibility(
         self,
         device: ptp_device.PTPDevice,
-        recipe: image_dataclasses.FujifilmRecipeData,
+        recipe: recipe_dataclasses.FujifilmRecipeData,
         *,
         slot_count: int,
     ) -> RecipeFeasibility:
@@ -261,13 +261,13 @@ class PerPropertyStrategy:
             )
         return states
 
-    def validate_recipe(self, recipe: image_dataclasses.FujifilmRecipeData) -> None:
+    def validate_recipe(self, recipe: recipe_dataclasses.FujifilmRecipeData) -> None:
         validation.validate_recipe_for_profile(recipe, profile=self.profile)
 
     def push_recipe(
         self,
         device: ptp_device.PTPDevice,
-        recipe: image_dataclasses.FujifilmRecipeData,
+        recipe: recipe_dataclasses.FujifilmRecipeData,
         *,
         slot_index: int,
     ) -> None:
@@ -347,7 +347,7 @@ class PerPropertyStrategy:
     def plan_feasibility(
         self,
         device: ptp_device.PTPDevice,
-        recipe: image_dataclasses.FujifilmRecipeData,
+        recipe: recipe_dataclasses.FujifilmRecipeData,
         *,
         slot_count: int,
     ) -> RecipeFeasibility:
@@ -381,7 +381,7 @@ class BackupBlobStrategy:
     ) -> list[camera_queries.SlotState]:
         return xt2_backup.decode_slot_states(device.get_backup())
 
-    def validate_recipe(self, recipe: image_dataclasses.FujifilmRecipeData) -> None:
+    def validate_recipe(self, recipe: recipe_dataclasses.FujifilmRecipeData) -> None:
         # map_recipe raises RecipeNotRepresentable on a value the X-T2 lacks; the
         # dropped-field report it also produces is surfaced at push time.
         xt2_backup.map_recipe(recipe)
@@ -389,7 +389,7 @@ class BackupBlobStrategy:
     def push_recipe(
         self,
         device: ptp_device.PTPDevice,
-        recipe: image_dataclasses.FujifilmRecipeData,
+        recipe: recipe_dataclasses.FujifilmRecipeData,
         *,
         slot_index: int,
     ) -> None:
@@ -415,7 +415,7 @@ class BackupBlobStrategy:
     def plan_feasibility(
         self,
         device: ptp_device.PTPDevice,
-        recipe: image_dataclasses.FujifilmRecipeData,
+        recipe: recipe_dataclasses.FujifilmRecipeData,
         *,
         slot_count: int,
     ) -> RecipeFeasibility:

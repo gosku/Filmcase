@@ -1,7 +1,7 @@
 import pytest
 
 from src.data import models
-from src.domain.images.filter_queries import SENSOR_NONE_VALUE
+from src.domain.recipes.filter_queries import SENSOR_NONE_VALUE
 from src.domain.recipes.operations import set_recipe_sensors
 from src.domain.recipes.queries import RecipeData, RecipeDetailContext, get_recipe_detail, get_recipe_gallery_data, get_recipe_sidebar_filter_options
 from src.domain.recipes.constants import MONOCHROMATIC_FILM_SIMULATIONS

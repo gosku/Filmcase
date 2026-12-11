@@ -1,6 +1,7 @@
 import pytest
 
-from src.domain.images.filter_queries import SENSOR_NONE_VALUE, get_sidebar_filter_options
+from src.domain.images.filter_queries import get_sidebar_filter_options
+from src.domain.recipes.filter_queries import SENSOR_NONE_VALUE
 from src.domain.recipes.operations import set_recipe_sensors
 from tests.factories import FujifilmRecipeFactory, ImageFactory
 

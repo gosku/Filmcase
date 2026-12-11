@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import attrs
 
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import constants as recipe_constants
 
 _DRP_OFF = "Off"
@@ -32,7 +32,7 @@ class InvalidFujifilmRecipeData(Exception):
     value: object
 
 
-def validate_recipe_data(data: image_dataclasses.FujifilmRecipeData) -> None:
+def validate_recipe_data(data: recipe_dataclasses.FujifilmRecipeData) -> None:
     """
     Validate cross-field consistency of *data* before storing in the database.
 
@@ -53,7 +53,7 @@ def validate_recipe_data(data: image_dataclasses.FujifilmRecipeData) -> None:
     _validate_film_sim_fields(data)
 
 
-def _validate_drp_fields(data: image_dataclasses.FujifilmRecipeData) -> None:
+def _validate_drp_fields(data: recipe_dataclasses.FujifilmRecipeData) -> None:
     drp_active = data.d_range_priority != _DRP_OFF
     if drp_active:
         if data.dynamic_range is not None:
@@ -71,7 +71,7 @@ def _validate_drp_fields(data: image_dataclasses.FujifilmRecipeData) -> None:
             raise InvalidFujifilmRecipeData("shadow", data.shadow)
 
 
-def _validate_grain_fields(data: image_dataclasses.FujifilmRecipeData) -> None:
+def _validate_grain_fields(data: recipe_dataclasses.FujifilmRecipeData) -> None:
     if data.grain_roughness == _GRAIN_OFF:
         if data.grain_size is not None:
             raise InvalidFujifilmRecipeData("grain_size", data.grain_size)
@@ -80,7 +80,7 @@ def _validate_grain_fields(data: image_dataclasses.FujifilmRecipeData) -> None:
             raise InvalidFujifilmRecipeData("grain_size", data.grain_size)
 
 
-def _validate_film_sim_fields(data: image_dataclasses.FujifilmRecipeData) -> None:
+def _validate_film_sim_fields(data: recipe_dataclasses.FujifilmRecipeData) -> None:
     is_mono = data.film_simulation in recipe_constants.MONOCHROMATIC_FILM_SIMULATIONS
     if is_mono:
         if data.color is not None:

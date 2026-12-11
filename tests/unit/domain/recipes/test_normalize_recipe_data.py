@@ -1,7 +1,7 @@
 """Unit tests for src.domain.recipes.normalization.normalize_recipe_data."""
 import pytest
 
-from src.domain.images.dataclasses import FujifilmRecipeData
+from src.domain.recipes.dataclasses import FujifilmRecipeData
 from src.domain.recipes.normalization import normalize_recipe_data
 
 

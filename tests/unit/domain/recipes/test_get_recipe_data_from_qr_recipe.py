@@ -1,6 +1,6 @@
 import pytest
 
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes.cards import dataclasses as card_dataclasses
 from src.domain.recipes.cards import queries as card_queries
 
@@ -204,7 +204,7 @@ class TestGetRecipeDataFromQRRecipeInvalidValues:
     """
 
     def test_raises_for_a_name_longer_than_the_maximum(self) -> None:
-        qr = _valid_qr(name="x" * (image_dataclasses.RECIPE_NAME_MAX_LEN + 1))
+        qr = _valid_qr(name="x" * (recipe_dataclasses.RECIPE_NAME_MAX_LEN + 1))
 
         with pytest.raises(card_queries.InvalidQRRecipePayloadError) as exc_info:
             card_queries.get_recipe_data_from_qr_recipe(qr_recipe=qr, image_path="card.jpg")

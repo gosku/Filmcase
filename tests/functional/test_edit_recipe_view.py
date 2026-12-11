@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 from src.application.usecases.recipes import update_recipe_manually as update_recipe_manually_uc
 from src.data import models
 from src.domain.recipes import operations as recipe_operations
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from tests.factories import FujifilmRecipeFactory, ImageFactory
 
 
@@ -202,7 +202,7 @@ class TestEditRecipeViewHasImages:
     def _make_conflicting_existing_recipe(self) -> None:
         """Create a recipe with the exact settings _valid_data(film_simulation="Velvia") would produce."""
         recipe_operations.get_or_create_recipe_from_data(
-            data=image_dataclasses.FujifilmRecipeData(
+            data=recipe_dataclasses.FujifilmRecipeData(
                 film_simulation="Velvia",
                 d_range_priority="Off",
                 grain_roughness="Off",

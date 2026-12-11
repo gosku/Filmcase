@@ -23,7 +23,7 @@ from src.domain.camera import profiles
 from src.domain.camera import ptp_device
 from src.domain.settings import queries as settings_queries
 from src.domain.camera import validation
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import normalization as recipe_normalization
 
 # ---------------------------------------------------------------------------
@@ -215,7 +215,7 @@ def slot_states(device: ptp_device.PTPDevice, slot_count: int) -> list[SlotState
     return states
 
 
-def slot_recipe(device: ptp_device.PTPDevice, slot_index: int) -> image_dataclasses.FujifilmRecipeData:
+def slot_recipe(device: ptp_device.PTPDevice, slot_index: int) -> recipe_dataclasses.FujifilmRecipeData:
     """
     Read all recipe parameters stored in a single custom slot.
 
@@ -267,7 +267,7 @@ def slot_recipe(device: ptp_device.PTPDevice, slot_index: int) -> image_dataclas
     grain_roughness, grain_size = constants.CUSTOM_SLOT_GRAIN_PTP.get(grain_raw, ("", ""))
 
     return recipe_normalization.normalize_recipe_data(
-        image_dataclasses.FujifilmRecipeData(
+        recipe_dataclasses.FujifilmRecipeData(
             name=name,
             film_simulation=constants.PTP_TO_FILM_SIMULATION.get(film_sim_raw, ""),
             white_balance=wb_str,
@@ -415,7 +415,7 @@ def client_camera_encodings() -> ClientCameraEncodings:
         prop_ping=constants.PROP_PING,
         prop_slot_cursor=constants.PROP_SLOT_CURSOR,
         prop_slot_name=constants.PROP_SLOT_NAME,
-        recipe_name_max_len=image_dataclasses.RECIPE_NAME_MAX_LEN,
+        recipe_name_max_len=recipe_dataclasses.RECIPE_NAME_MAX_LEN,
         custom_slot_codes=constants.CUSTOM_SLOT_CODES,
         write_order=WRITE_ORDER,
         film_simulation_to_ptp=constants.FILM_SIMULATION_TO_PTP,
@@ -589,7 +589,7 @@ class RecipePTPValues:
         ]
 
 
-def recipe_to_ptp_values(recipe: image_dataclasses.FujifilmRecipeData) -> RecipePTPValues:
+def recipe_to_ptp_values(recipe: recipe_dataclasses.FujifilmRecipeData) -> RecipePTPValues:
     """
     Convert a FujifilmRecipeData domain object into a RecipePTPValues using
     custom-slot property codes (0xD18C–0xD1A2).

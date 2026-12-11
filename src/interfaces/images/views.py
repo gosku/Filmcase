@@ -14,6 +14,7 @@ from src.domain.images import filter_queries
 from src.domain.images import operations as image_operations
 from src.domain.images import queries as image_queries
 from src.domain.images import timeline_queries
+from src.domain.recipes import filter_queries as recipe_filter_queries
 from src.domain.settings import queries as settings_queries
 from src.domain.images.thumbnails import operations as thumbnail_operations
 
@@ -21,7 +22,7 @@ from src.domain.images.thumbnails import operations as thumbnail_operations
 def _active_filters_from_request(request: http.HttpRequest) -> dict[str, list[str]]:
     filters = {
         field: request.GET.getlist(field)
-        for field, _ in filter_queries.RECIPE_FILTER_FIELDS
+        for field, _ in recipe_filter_queries.RECIPE_FILTER_FIELDS
         if request.GET.getlist(field)
     }
     recipe_ids = request.GET.getlist("recipe_id")

@@ -3,7 +3,7 @@ from __future__ import annotations
 import attrs
 
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import normalization as recipe_normalization
 from src.domain.recipes import validation as recipe_validation
 
@@ -41,11 +41,11 @@ def _decimal_str(value: object) -> str | None:
     return f"+{v}" if v > 0 else str(v)
 
 
-def _recipe_data_raw(recipe: models.FujifilmRecipe) -> image_dataclasses.FujifilmRecipeData:
+def _recipe_data_raw(recipe: models.FujifilmRecipe) -> recipe_dataclasses.FujifilmRecipeData:
     """
     Build FujifilmRecipeData from DB columns without applying normalization.
     """
-    return image_dataclasses.FujifilmRecipeData(
+    return recipe_dataclasses.FujifilmRecipeData(
         name=recipe.name,
         film_simulation=recipe.film_simulation,
         d_range_priority=recipe.d_range_priority,

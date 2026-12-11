@@ -5,55 +5,6 @@ from decimal import Decimal
 
 import attrs
 
-from src.data import sensors as sensors_module
-
-RECIPE_NAME_MAX_LEN = 25
-
-
-def _validate_name(instance: object, attribute: attrs.Attribute[str], value: str) -> None:
-    if value and (len(value) > RECIPE_NAME_MAX_LEN or not value.isascii()):
-        raise ValueError(
-            f"Recipe name must be ≤{RECIPE_NAME_MAX_LEN} ASCII characters, got {value!r}"
-        )
-
-
-def _validate_sensors(
-    instance: object,
-    attribute: attrs.Attribute[tuple[str, ...]],
-    value: tuple[str, ...],
-) -> None:
-    for name in value:
-        if name not in sensors_module.SENSOR_NAMES:
-            raise ValueError(
-                f"Unknown sensor name {name!r}; expected one of {sensors_module.SENSOR_NAMES}"
-            )
-
-
-@attrs.frozen
-class FujifilmRecipeData:
-    film_simulation: str
-    d_range_priority: str
-    grain_roughness: str
-    color_chrome_effect: str
-    color_chrome_fx_blue: str
-    white_balance: str
-    white_balance_red: int
-    white_balance_blue: int
-    sharpness: str
-    high_iso_nr: str
-    # None on pre-X-Trans IV sensors (e.g. X-T2), which have no Clarity setting.
-    clarity: str | None
-    dynamic_range: str | None = None
-    grain_size: str | None = None
-    highlight: str | None = None
-    shadow: str | None = None
-    color: str | None = None
-    monochromatic_color_warm_cool: str | None = None
-    monochromatic_color_magenta_green: str | None = None
-    name: str = attrs.field(default="", validator=_validate_name)
-    sensors: tuple[str, ...] = attrs.field(default=(), validator=_validate_sensors)
-    description: str = ""
-
 
 @attrs.frozen
 class ImageExifData:

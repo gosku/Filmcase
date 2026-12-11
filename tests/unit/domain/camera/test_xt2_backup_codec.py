@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from src.domain.camera import xt2_backup
-from src.domain.images.dataclasses import FujifilmRecipeData
+from src.domain.recipes.dataclasses import FujifilmRecipeData
 
 _PRISTINE = (
     Path(__file__).resolve().parents[3] / "fixtures" / "camera" / "xt2_backup_pristine.bin"

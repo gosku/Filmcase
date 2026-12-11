@@ -10,7 +10,7 @@ from src.domain.camera import profiles
 from src.domain.camera import strategies
 from src.domain.camera.ptp_device import CameraConnectionError
 from src.domain.camera.validation import RecipeValidationError
-from src.domain.images.dataclasses import FujifilmRecipeData
+from src.domain.recipes.dataclasses import FujifilmRecipeData
 from tests.fakes import FakePTPDevice
 
 _FILM_SIM_CODE = constants.CUSTOM_SLOT_CODES["FilmSimulation"]

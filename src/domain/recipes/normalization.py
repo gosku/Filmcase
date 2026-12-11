@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import attrs
 
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import constants as recipe_constants
 
 
 def normalize_recipe_data(
-    data: image_dataclasses.FujifilmRecipeData,
-) -> image_dataclasses.FujifilmRecipeData:
+    data: recipe_dataclasses.FujifilmRecipeData,
+) -> recipe_dataclasses.FujifilmRecipeData:
     """
     Return a copy of *data* with inapplicable fields set to None.
 

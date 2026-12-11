@@ -28,8 +28,7 @@ from src.application.usecases.recipes import preview_recipe_card as preview_reci
 from src.application.usecases.recipes import remove_recipes as remove_recipes_uc
 from src.application.usecases.recipes import update_recipe_manually as update_recipe_manually_uc
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
-from src.domain.images import filter_queries
+from src.domain.recipes import filter_queries
 from src.domain.images import queries as image_queries
 from src.domain.recipes import constants as recipe_constants
 from src.domain.recipes import dataclasses as recipe_dataclasses
@@ -1151,7 +1150,7 @@ class EditRecipe(generic.FormView):  # type: ignore[type-arg]
         def _to_str(value: object) -> str | None:
             return None if value is None else str(value)
 
-        recipe_data = image_dataclasses.FujifilmRecipeData(
+        recipe_data = recipe_dataclasses.FujifilmRecipeData(
             name=cd["name"],
             film_simulation=cd["film_simulation"],
             d_range_priority=cd["d_range_priority"],
@@ -1264,7 +1263,7 @@ class CreateRecipeVersion(generic.FormView):  # type: ignore[type-arg]
         def _to_str(value: object) -> str | None:
             return None if value is None else str(value)
 
-        recipe_data = image_dataclasses.FujifilmRecipeData(
+        recipe_data = recipe_dataclasses.FujifilmRecipeData(
             name=cd["name"],
             film_simulation=cd["film_simulation"],
             d_range_priority=cd["d_range_priority"],
@@ -1332,7 +1331,7 @@ class CreateRecipe(generic.FormView):  # type: ignore[type-arg]
         def _to_str(value: object) -> str | None:
             return None if value is None else str(value)
 
-        recipe_data = image_dataclasses.FujifilmRecipeData(
+        recipe_data = recipe_dataclasses.FujifilmRecipeData(
             name=cd["name"],
             film_simulation=cd["film_simulation"],
             d_range_priority=cd["d_range_priority"],

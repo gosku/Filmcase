@@ -7,9 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, aggregates
 from django.utils import timezone
 from src.data import models
-from src.domain.images import dataclasses as image_dataclasses
 from src.services import events
-from src.domain.images import queries as image_queries
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 
@@ -222,7 +220,7 @@ def move_recipe_to_version_line(
 @transaction.atomic
 def get_or_create_recipe_from_data(
     *,
-    data: image_dataclasses.FujifilmRecipeData,
+    data: recipe_dataclasses.FujifilmRecipeData,
     group_id: int | None = None,
 ) -> tuple[models.FujifilmRecipe, bool]:
     """
@@ -348,7 +346,7 @@ def get_or_create_recipe_from_data(
 
 def get_or_create_recipe_and_backfill_name(
     *,
-    data: image_dataclasses.FujifilmRecipeData,
+    data: recipe_dataclasses.FujifilmRecipeData,
     group_id: int | None = None,
 ) -> tuple[models.FujifilmRecipe, recipe_dataclasses.RecipeImportOutcome]:
     """
@@ -379,39 +377,6 @@ def get_or_create_recipe_and_backfill_name(
         set_recipe_name(recipe=recipe, name=data.name)
         return recipe, recipe_dataclasses.RecipeImportOutcome.NAME_BACKFILLED
     return recipe, recipe_dataclasses.RecipeImportOutcome.UNCHANGED
-
-
-def get_or_create_recipe_from_metadata(
-    *, metadata: image_dataclasses.ImageExifData,
-) -> tuple[models.FujifilmRecipe, bool]:
-    """
-    Create or retrieve a FujifilmRecipe for the given parsed EXIF data.
-
-    :raises NoFilmSimulationError: If the EXIF data contains no known film simulation.
-    :raises InvalidFujifilmRecipeData: If the EXIF data cannot produce a valid
-        recipe, e.g. a colour simulation whose Color the camera set rather than
-        the user, leaving no value to store.
-    """
-    try:
-        recipe_data = image_queries.exif_to_recipe(exif=metadata)
-    except KeyError:
-        raise image_queries.NoFilmSimulationError()
-    return get_or_create_recipe_from_data(data=recipe_data)
-
-
-def get_or_create_recipe_from_filepath(
-    *, filepath: str,
-) -> tuple[models.FujifilmRecipe, bool]:
-    """
-    Read EXIF from *filepath* and return the matching FujifilmRecipe, creating it if needed.
-
-    :raises NoFilmSimulationError: If the file is not a Fujifilm image or has no film simulation.
-    :raises InvalidFujifilmRecipeData: If the file's EXIF cannot produce a valid recipe.
-    """
-    metadata = image_queries.read_image_exif(image_path=filepath)
-    if metadata.camera_make.upper() != "FUJIFILM":
-        raise image_queries.NoFilmSimulationError(filepath)
-    return get_or_create_recipe_from_metadata(metadata=metadata)
 
 
 def get_or_create_recipe_from_qr_card_and_backfill_name(
@@ -510,7 +475,7 @@ def set_recipe_name(*, recipe: models.FujifilmRecipe, name: str) -> None:
         RecipeNameValidationError: If the name is empty, longer than
             RECIPE_NAME_MAX_LEN, or contains non-ASCII characters.
     """
-    if not name or len(name) > image_dataclasses.RECIPE_NAME_MAX_LEN or not name.isascii():
+    if not name or len(name) > recipe_dataclasses.RECIPE_NAME_MAX_LEN or not name.isascii():
         raise RecipeNameValidationError(name)
     recipe.set_name(name=name)
     events.publish_event(
@@ -594,7 +559,7 @@ class RecipeSettingsConflictError(Exception):
     recipe_id: int
 
 
-def update_recipe(*, recipe: models.FujifilmRecipe, data: image_dataclasses.FujifilmRecipeData) -> None:
+def update_recipe(*, recipe: models.FujifilmRecipe, data: recipe_dataclasses.FujifilmRecipeData) -> None:
     """
     Update an existing FujifilmRecipe from the given data.
 

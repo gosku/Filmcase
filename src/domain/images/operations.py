@@ -6,6 +6,7 @@ import attrs
 from django.db import transaction
 
 from src.data import models
+from src.domain.images import dataclasses as image_dataclasses
 from src.domain.images import queries
 from src.services import events
 from src.domain.images.queries import NoFilmSimulationError as NoFilmSimulationError
@@ -221,7 +222,7 @@ def process_image(*, image_path: str) -> models.Image:
 
     fujifilm_exif = models.FujifilmExif.get_or_create(**recipe_fields)
 
-    fujifilm_recipe, _ = recipe_operations.get_or_create_recipe_from_metadata(metadata=metadata)
+    fujifilm_recipe, _ = get_or_create_recipe_from_metadata(metadata=metadata)
 
     content_hash = queries.compute_content_hash(image_path=image_path)
     existing = queries.find_existing_image_for_import(
@@ -291,3 +292,36 @@ def merge_image_into(*, loser: models.Image, keeper: models.Image) -> None:
 
     if exif_id is not None and not models.Image.objects.filter(fujifilm_exif_id=exif_id).exists():
         models.FujifilmExif.objects.filter(pk=exif_id).delete()
+
+
+def get_or_create_recipe_from_metadata(
+    *, metadata: image_dataclasses.ImageExifData,
+) -> tuple[models.FujifilmRecipe, bool]:
+    """
+    Create or retrieve a FujifilmRecipe for the given parsed EXIF data.
+
+    :raises NoFilmSimulationError: If the EXIF data contains no known film simulation.
+    :raises InvalidFujifilmRecipeData: If the EXIF data cannot produce a valid
+        recipe, e.g. a colour simulation whose Color the camera set rather than
+        the user, leaving no value to store.
+    """
+    try:
+        recipe_data = queries.exif_to_recipe(exif=metadata)
+    except KeyError:
+        raise NoFilmSimulationError()
+    return recipe_operations.get_or_create_recipe_from_data(data=recipe_data)
+
+
+def get_or_create_recipe_from_filepath(
+    *, filepath: str,
+) -> tuple[models.FujifilmRecipe, bool]:
+    """
+    Read EXIF from *filepath* and return the matching FujifilmRecipe, creating it if needed.
+
+    :raises NoFilmSimulationError: If the file is not a Fujifilm image or has no film simulation.
+    :raises InvalidFujifilmRecipeData: If the file's EXIF cannot produce a valid recipe.
+    """
+    metadata = queries.read_image_exif(image_path=filepath)
+    if metadata.camera_make.upper() != "FUJIFILM":
+        raise NoFilmSimulationError(filepath)
+    return get_or_create_recipe_from_metadata(metadata=metadata)

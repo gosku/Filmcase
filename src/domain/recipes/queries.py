@@ -14,12 +14,12 @@ from django.db.models import Case, Count, IntegerField, Max, Min, OuterRef, Q, S
 from django.db.models.functions import Lower, TruncMonth
 
 from src.data import models
-from src.domain.images import filter_queries
+from src.domain.recipes import filter_queries
 from src.domain.recipes import normalization as recipe_normalization
 from src.domain.recipes import sensors as recipe_sensors
 from src.domain.recipes import similarity as recipe_similarity
 from src.domain.recipes.constants import FILM_SIM_LOGO, MONOCHROMATIC_FILM_SIMULATIONS
-from src.domain.images import dataclasses as image_dataclasses
+from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.settings import queries as settings_queries
 
 
@@ -113,7 +113,7 @@ def _decimal_str_or_none(value: object) -> str | None:
     return None if value is None else decimal_str(value)
 
 
-def recipe_from_db(*, recipe: models.FujifilmRecipe) -> image_dataclasses.FujifilmRecipeData:
+def recipe_from_db(*, recipe: models.FujifilmRecipe) -> recipe_dataclasses.FujifilmRecipeData:
     """
     Convert a FujifilmRecipe DB model instance to a FujifilmRecipeData domain object.
     """
@@ -121,7 +121,7 @@ def recipe_from_db(*, recipe: models.FujifilmRecipe) -> image_dataclasses.Fujifi
         sorted(recipe.sensors.values_list("name", flat=True))
     )
     return recipe_normalization.normalize_recipe_data(
-        image_dataclasses.FujifilmRecipeData(
+        recipe_dataclasses.FujifilmRecipeData(
             name=recipe.name,
             film_simulation=recipe.film_simulation,
             d_range_priority=recipe.d_range_priority,
@@ -149,7 +149,7 @@ def recipe_from_db(*, recipe: models.FujifilmRecipe) -> image_dataclasses.Fujifi
 
 def recipe_data_by_ids(
     *, recipe_ids: Sequence[int]
-) -> dict[int, image_dataclasses.FujifilmRecipeData]:
+) -> dict[int, recipe_dataclasses.FujifilmRecipeData]:
     """
     Load several recipes as FujifilmRecipeData, keyed by id.
 
