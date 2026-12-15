@@ -2,15 +2,26 @@ FROM python:3.12-slim
 
 # exiftool is not optional: the import pipeline shells out to it for every recipe field
 # (src/domain/images/queries.py), so without it the container cannot do the one thing it
-# exists for. libusb only matters when a camera is passed through to the container, which
-# a NAS install never does; it is kept because it costs ~100KB and keeps the desktop
-# passthrough deployment working. openssl generates the self-signed certificate on first
-# run, and gosu drops privileges once the entrypoint has fixed ownership on the volumes.
+# exists for. It is installed from a pinned upstream release rather than Debian's
+# libimage-exiftool-perl, which lags far enough behind to miss the FujiFilm WB tags the
+# Custom white-balance import needs; see docker/install-exiftool.sh for the full story
+# (issue #102). That upstream exiftool is pure Perl, so `perl` replaces the apt package and
+# curl fetches the release (dropped again afterwards to keep the image lean). libusb only
+# matters when a camera is passed through to the container, which a NAS install never does;
+# it is kept because it costs ~100KB and keeps the desktop passthrough deployment working.
+# openssl generates the self-signed certificate on first run, and gosu drops privileges once
+# the entrypoint has fixed ownership on the volumes.
+COPY docker/install-exiftool.sh /usr/local/bin/install-exiftool.sh
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libimage-exiftool-perl \
+        perl \
         libusb-1.0-0 \
         openssl \
         gosu \
+        ca-certificates \
+        curl \
+    && chmod +x /usr/local/bin/install-exiftool.sh \
+    && install-exiftool.sh \
+    && apt-get purge -y --auto-remove curl \
     && rm -rf /var/lib/apt/lists/*
 
 # settings.py reads src/config/env unless told otherwise, and that file is the developer's
