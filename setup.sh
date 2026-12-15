@@ -104,6 +104,21 @@ systemd_start() {
     fi
 }
 
+# ── exiftool helpers ─────────────────────────────────────────────────────────
+# The import pipeline reads the FujiFilm WB tags that only exiftool >= 13.33 names; an older
+# build makes Custom white-balance images skip silently on import (issue #102). Debian and
+# Ubuntu package exiftool well behind that, so the containerised installer in
+# docker/install-exiftool.sh pins a current upstream release, and the host setup reuses it.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MIN_EXIFTOOL="13.33"
+
+# True when exiftool is installed and new enough. sort -V orders by version (so 13.9 < 13.33)
+# and -C fails unless MIN_EXIFTOOL sorts at or before the installed version.
+exiftool_ok() {
+    command -v exiftool &>/dev/null || return 1
+    printf '%s\n%s\n' "$MIN_EXIFTOOL" "$(exiftool -ver)" | sort -V -C
+}
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Docker mode
 #
@@ -413,12 +428,22 @@ fi
 # 3. exiftool (required for image processing)
 # ══════════════════════════════════════════════════════════════════════════════
 info "Checking exiftool..."
-if command -v exiftool &>/dev/null; then
-    skip "exiftool already installed"
+if exiftool_ok; then
+    skip "exiftool $(exiftool -ver) already installed"
 elif [[ "$OS" == "macos" ]]; then
+    # Homebrew tracks a current exiftool, which is new enough for the WB tags.
     brew_install exiftool
 else
-    apt_install libimage-exiftool-perl
+    if command -v exiftool &>/dev/null; then
+        info "exiftool $(exiftool -ver) is older than the required $MIN_EXIFTOOL; upgrading."
+    fi
+    # Install a pinned upstream exiftool the way the container does, rather than apt's
+    # libimage-exiftool-perl, which lags behind $MIN_EXIFTOOL. exiftool is pure Perl; curl
+    # and ca-certificates fetch the release over HTTPS.
+    apt_install perl
+    apt_install curl
+    apt_install ca-certificates
+    sudo bash "$SCRIPT_DIR/docker/install-exiftool.sh"
 fi
 
 # ══════════════════════════════════════════════════════════════════════════════

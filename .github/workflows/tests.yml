@@ -33,8 +33,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install system dependencies
-        run: sudo apt-get install -y libimage-exiftool-perl
+      - name: Install exiftool
+        # Pinned upstream release, not the distro package: the runner's apt exiftool can be
+        # too old to name the FujiFilm WB tags the Custom white-balance tests rely on, which
+        # would make those tests pass or fail by luck of the runner image. This matches what
+        # the container ships. See docker/install-exiftool.sh (issue #102).
+        run: sudo bash docker/install-exiftool.sh
 
       - name: Install dependencies
         run: |
