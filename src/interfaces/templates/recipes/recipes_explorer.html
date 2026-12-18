@@ -1027,6 +1027,30 @@
       </div>
     </div>
 
+    <!-- Import from JSON (OFR) modal -->
+    <div class="import-overlay" id="import-ofr-overlay" hidden>
+      <div class="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-ofr-modal-title">
+        <button class="import-modal__close" id="close-import-ofr-btn" aria-label="Close">&#x2715;</button>
+        <h2 id="import-ofr-modal-title">Import from JSON (OFR)</h2>
+        <p class="import-modal__desc">
+          Paste an Open Fuji Recipe payload &mdash; a single recipe object or an
+          array of them. Each recipe's settings are created in your library;
+          recipes you already have are left unchanged.
+        </p>
+        <form id="import-ofr-form"
+              hx-post="{% url 'recipes-import-ofr' %}"
+              hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+              hx-target="#import-ofr-result"
+              hx-swap="innerHTML"
+              hx-disabled-elt="#import-ofr-submit-btn">
+          <textarea id="import-ofr-textarea" name="payload" class="ofr-textarea" rows="12"
+                    placeholder='[{"v": 1, "film_simulation": "Classic Chrome", ...}]'></textarea>
+          <button type="submit" class="import-submit-btn" id="import-ofr-submit-btn">Import</button>
+        </form>
+        <div id="import-ofr-result"></div>
+      </div>
+    </div>
+
     <div class="recipe-gallery-scroll">
       <div id="recipe-gallery-results" class="recipe-grid">
         {% include "recipes/includes/recipe_results.html" %}
@@ -1399,6 +1423,42 @@
         btn.textContent = 'Copied!';
         setTimeout(function () { btn.textContent = original; }, 1500);
       });
+    });
+  }());
+</script>
+
+<script>
+  // "Import from JSON (OFR)" opener: a textarea modal that posts the pasted
+  // payload. Opened from both the desktop dropdown and the mobile drawer.
+  (function () {
+    var overlay = document.getElementById('import-ofr-overlay');
+    var closeBtn = document.getElementById('close-import-ofr-btn');
+    var textarea = document.getElementById('import-ofr-textarea');
+    var result = document.getElementById('import-ofr-result');
+    var dropdown = document.getElementById('create-recipes-dropdown');
+    var openBtns = [
+      document.getElementById('open-ofr-import-btn'),
+      document.getElementById('open-ofr-import-btn-drawer'),
+    ];
+
+    function openModal() {
+      if (dropdown) dropdown.hidden = true;
+      textarea.value = '';
+      result.innerHTML = '';
+      overlay.hidden = false;
+    }
+
+    function closeModal() { overlay.hidden = true; }
+
+    openBtns.forEach(function (btn) {
+      if (btn) btn.addEventListener('click', openModal);
+    });
+    closeBtn.addEventListener('click', closeModal);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) closeModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !overlay.hidden) closeModal();
     });
   }());
 </script>

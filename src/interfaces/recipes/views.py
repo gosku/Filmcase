@@ -22,6 +22,7 @@ from src.application.usecases.recipes import create_recipe_card as create_recipe
 from src.application.usecases.recipes import create_recipe_cards_batch as create_recipe_cards_batch_uc
 from src.application.usecases.recipes import create_recipe_manually as create_recipe_manually_uc
 from src.application.usecases.recipes import create_recipe_version as create_recipe_version_uc
+from src.application.usecases.recipes import import_recipes_from_ofr as import_ofr_uc
 from src.application.usecases.recipes import import_recipes_from_uploaded_files as import_recipes_uc
 from src.application.usecases.recipes import import_recipes_from_uploaded_qr_cards as import_qr_cards_uc
 from src.application.usecases.recipes import preview_recipe_card as preview_recipe_card_uc
@@ -813,6 +814,51 @@ class ImportRecipesFromUploadedQrCards(generic.View):
         return shortcuts.render(
             request,
             "recipes/partials/_import_result.html",
+            {
+                "imported": result.imported,
+                "failed": result.failed,
+                "created_count": len(result.created),
+                "updated_count": len(result.updated),
+            },
+        )
+
+
+class ImportRecipesFromOfr(generic.View):
+    """
+    Import recipes from a pasted OFR (Open Fuji Recipe) JSON payload.
+    """
+
+    def post(self, request: http.HttpRequest) -> http.HttpResponse:
+        payload = request.POST.get("payload", "")
+        if not payload.strip():
+            return shortcuts.render(
+                request,
+                "recipes/partials/_ofr_import_result.html",
+                {"error": "Paste an OFR payload to import."},
+            )
+
+        try:
+            result = import_ofr_uc.import_recipes_from_ofr(payload=payload)
+        except import_ofr_uc.InvalidOFRPayloadError:
+            return shortcuts.render(
+                request,
+                "recipes/partials/_ofr_import_result.html",
+                {
+                    "error": "That does not look like a valid OFR payload. "
+                    "Paste a JSON object, or an array, of OFR recipes."
+                },
+            )
+        except Exception:
+            structlog.get_logger().exception("Unexpected error in ImportRecipesFromOfr.post")
+            return shortcuts.render(
+                request,
+                "recipes/partials/_ofr_import_result.html",
+                {"error": "An unexpected error occurred. Please try again."},
+            )
+
+        return shortcuts.render(
+            request,
+            "recipes/partials/_ofr_import_result.html",
             {
                 "imported": result.imported,
                 "failed": result.failed,

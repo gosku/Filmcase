@@ -19,6 +19,7 @@ urlpatterns = [
     path("recipes/export-ofr/", views.ExportRecipesAsOfr.as_view(), name="recipes-export-ofr"),
     path("recipes/import/", views.ImportRecipesFromUploadedFiles.as_view(), name="recipes-import"),
     path("recipes/import-qr-cards/", views.ImportRecipesFromUploadedQrCards.as_view(), name="recipes-import-qr-cards"),
+    path("recipes/import-ofr/", views.ImportRecipesFromOfr.as_view(), name="recipes-import-ofr"),
     path("recipes/partial/results/", views.RecipesExplorerResults.as_view(), name="recipes-explorer-partial-results"),
     path("recipes/graph/", views.RecipesGraph.as_view(), name="recipes-graph"),
     path("recipes/graph/comparison/", views.RecipeComparisonPanel.as_view(), name="recipe-comparison-panel"),
