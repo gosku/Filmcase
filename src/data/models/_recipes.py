@@ -232,6 +232,9 @@ class FujifilmRecipe(models.Model):
     def set_sensors(self, *, sensors: Iterable["Sensor"]) -> None:
         self.sensors.set(sensors)
 
+    def clear_sources(self) -> None:
+        self.sources.all().delete()
+
     def update_settings(
         self,
         *,
@@ -327,6 +330,34 @@ class RecipeCard(models.Model):
 
     def __str__(self) -> str:
         return f"#{self.id} card for recipe #{self.recipe_id}"
+
+
+class RecipeSource(models.Model):
+    """
+    A published source a recipe came from (OFR ``sources`` entry).
+
+    Provenance metadata only: it is deliberately excluded from the recipe's
+    settings-identity ``UniqueConstraint`` (and from the OFR settings hash), so
+    two recipes with identical dial values are still one recipe regardless of
+    where each was found. Round-tripped through OFR export/import.
+    """
+
+    recipe = models.ForeignKey(
+        "FujifilmRecipe",
+        on_delete=models.CASCADE,
+        related_name="sources",
+    )
+    url = models.CharField(max_length=2048, blank=True, default="")
+    attribution = models.CharField(max_length=255, blank=True, default="")
+
+    @classmethod
+    def new(cls, *, recipe_id: int, url: str, attribution: str) -> "RecipeSource":
+        return cls.objects.create(
+            recipe_id=recipe_id, url=url, attribution=attribution
+        )
+
+    def __str__(self) -> str:
+        return f"#{self.id} source for recipe #{self.recipe_id}"
 
 
 _GROUP_TYPE_VERSION_LINE = "VERSION_LINE"
