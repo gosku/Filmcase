@@ -228,17 +228,28 @@ Each recipe is shown with a cover image drawn from your library. The cover is
 
 ![Importing recipes from cards](images/import_recipes_from_cards.jpeg)
 
-Recipes can be **imported** in two ways directly from the explorer:
+Recipes can be **imported** in three ways directly from the explorer, under the
+_Import Recipes_ menu:
 
 - **From a Fujifilm JPEG**: the app reads the recipe embedded in the file's EXIF data.
 - **From a recipe card**: upload a recipe card image (a QR code shared by another
   Fujifilm shooter) and the recipe is added to your library automatically.
+- **From JSON (OFR)**: paste an [Open Fuji Recipe](https://github.com/gosku/open-fuji-recipe)
+  payload — a single recipe object or an array of them — and each recipe is created in
+  your library. The result reports how many recipes were created, how many already-present
+  recipes were named, and which entries could not be read. Recipes you already have are
+  left unchanged.
 
 Alternatively, you can **create a recipe manually** using the _Create Recipe_ button.
 This opens a form where you can dial in every parameter (film simulation, tone, grain,
 white balance, and more) without needing a source image or card.
 
 ![Create recipe manually](images/create_recipe_manually.jpg)
+
+Selected recipes can be **exported as JSON (OFR)**. Enter multi-select mode, open the
+_Actions_ menu and choose _Export as JSON (OFR)_: a modal shows the selected recipes as an
+[Open Fuji Recipe](https://github.com/gosku/open-fuji-recipe) array, with a button to copy
+the payload to the clipboard for sharing or importing elsewhere.
 
 Recipes can be **deleted** using the multi-select mode. Click any recipe card's checkbox
 (or click a card while another is already selected) to enter selection mode, then open the
