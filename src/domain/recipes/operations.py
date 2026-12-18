@@ -231,10 +231,11 @@ def get_or_create_recipe_from_data(
     ``data.description`` are applied via ``defaults`` on the create path and
     are never considered during lookup or written back on the get path.
 
-    When *created* is True, attaches *data.sensors* to the new recipe (via
-    ``set_recipe_sensors``) and adds it to a version line via
-    ``add_recipe_to_version_line``. Pass *group_id* to append the new recipe
-    to an existing version line; omit it to start a new one.
+    When *created* is True, attaches *data.sensors* (via ``set_recipe_sensors``)
+    and *data.sources* (via ``set_recipe_sources``) to the new recipe and adds
+    it to a version line via ``add_recipe_to_version_line``. Pass *group_id* to
+    append the new recipe to an existing version line; omit it to start a new
+    one. Sources, like name and description, are write-on-create only.
 
     This is the single seam for ``FujifilmRecipe.get_or_create`` — shared by
     every caller that has already produced a FujifilmRecipeData (from EXIF,
@@ -329,6 +330,10 @@ def get_or_create_recipe_from_data(
             # attaches the M2M side via set_recipe_sensors, which also
             # re-writes the signature (idempotent: same value).
             set_recipe_sensors(recipe=recipe, sensor_names=data.sensors)
+        if data.sources:
+            # Sources are provenance, attached on create only: a recipe matched
+            # on the get path keeps its own sources (like name/description).
+            set_recipe_sources(recipe=recipe, sources=data.sources)
         add_recipe_to_version_line(recipe=recipe, group_id=group_id)
         events.publish_event(
             event_type=events.RECIPE_CREATED,
@@ -525,6 +530,32 @@ def set_recipe_sensors(
         event_type=events.RECIPE_SENSORS_SET,
         recipe_id=recipe.pk,
         sensor_signature=signature,
+    )
+
+
+def set_recipe_sources(
+    *, recipe: models.FujifilmRecipe, sources: Sequence[recipe_dataclasses.RecipeSourceData]
+) -> None:
+    """
+    Replace *recipe*'s published sources with *sources*, in the given order.
+
+    Clears the existing :class:`RecipeSource` rows and recreates them in order,
+    so their ascending ids reproduce the sequence on OFR export. The clear and
+    the recreate run in one transaction so a reader never sees a recipe with
+    half its sources.
+    """
+    with transaction.atomic(savepoint=False):
+        recipe.clear_sources()
+        for source in sources:
+            models.RecipeSource.new(
+                recipe_id=recipe.pk,
+                url=source.url,
+                attribution=source.attribution,
+            )
+    events.publish_event(
+        event_type=events.RECIPE_SOURCES_SET,
+        recipe_id=recipe.pk,
+        source_count=len(sources),
     )
 
 

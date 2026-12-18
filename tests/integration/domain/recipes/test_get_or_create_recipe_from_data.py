@@ -292,3 +292,46 @@ class TestGetOrCreateRecipeFromDataWithDescription:
 
         recipe.refresh_from_db()
         assert recipe.description == ""
+
+
+@pytest.mark.django_db
+class TestGetOrCreateRecipeFromDataSources:
+    def test_attaches_sources_on_create_in_order(self) -> None:
+        data = _make_data(
+            name="With sources",
+            sources=(
+                recipe_dataclasses.RecipeSourceData(url="https://a.example", attribution="A"),
+                recipe_dataclasses.RecipeSourceData(url="https://b.example", attribution="B"),
+            ),
+        )
+
+        recipe, created = get_or_create_recipe_from_data(data=data)
+
+        assert created is True
+        rows = list(recipe.sources.order_by("id"))
+        assert [(r.url, r.attribution) for r in rows] == [
+            ("https://a.example", "A"),
+            ("https://b.example", "B"),
+        ]
+
+    def test_does_not_add_sources_when_recipe_already_exists(self) -> None:
+        first, _ = get_or_create_recipe_from_data(
+            data=_make_data(
+                sources=(recipe_dataclasses.RecipeSourceData(url="https://first.example"),),
+            )
+        )
+
+        same, created = get_or_create_recipe_from_data(
+            data=_make_data(
+                sources=(recipe_dataclasses.RecipeSourceData(url="https://second.example"),),
+            )
+        )
+
+        assert created is False and same.pk == first.pk
+        # The get path keeps the recipe's original sources, like name/description.
+        assert [r.url for r in same.sources.all()] == ["https://first.example"]
+
+    def test_no_sources_leaves_recipe_without_source_rows(self) -> None:
+        recipe, _ = get_or_create_recipe_from_data(data=_make_data())
+
+        assert list(recipe.sources.all()) == []
