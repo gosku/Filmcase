@@ -5,8 +5,11 @@ import json
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
+import attrs
+
 from src.data import models
 from src.domain.recipes import constants as recipe_constants
+from src.domain.recipes import dataclasses as recipe_dataclasses
 
 # OFR (Open Fuji Recipe) schema version this module reads and writes.
 # See https://github.com/gosku/open-fuji-recipe. Bumped only on a breaking
@@ -163,3 +166,193 @@ def recipes_to_ofr_json(*, recipe_ids: Sequence[int]) -> str:
         if recipe_id in recipes_by_id
     ]
     return json.dumps(documents, indent=2)
+
+
+# Reasons carried by InvalidOFRPayloadError, stable enough to branch or log on.
+REASON_INVALID_JSON = "invalid_json"
+REASON_NOT_OBJECT_OR_ARRAY = "not_object_or_array"
+REASON_ENTRY_NOT_OBJECT = "entry_not_object"
+REASON_UNSUPPORTED_VERSION = "unsupported_version"
+REASON_INVALID_FIELD = "invalid_field"
+
+
+@attrs.frozen
+class InvalidOFRPayloadError(Exception):
+    """
+    Raised when an OFR payload, or one entry in it, cannot be read.
+
+    Whole-payload problems (``invalid_json``, ``not_object_or_array``,
+    ``entry_not_object``, ``unsupported_version``) come from
+    :func:`parse_ofr_payload`; a malformed single entry (``invalid_field``)
+    comes from :func:`ofr_entry_to_recipe_data`.
+    """
+
+    reason: str
+
+
+def parse_ofr_payload(*, payload: str) -> tuple[Mapping[str, object], ...]:
+    """
+    Parse an OFR payload string into its sequence of entry objects.
+
+    Accepts either a single OFR document (a JSON object) or a JSON array of
+    them, always returning a tuple of entry mappings. Validates only the
+    structure shared by every entry: that the text is JSON, that each entry is
+    an object, and that each entry's ``v`` is the supported schema version.
+    Converting an entry to recipe data (and validating its settings) is left to
+    :func:`ofr_entry_to_recipe_data`, so one bad entry can be reported without
+    failing the rest.
+
+    :raises InvalidOFRPayloadError: If the text is not JSON, is neither an
+        object nor an array, contains a non-object entry, or contains an entry
+        whose schema version is not supported.
+    """
+    try:
+        parsed = json.loads(payload)
+    except json.JSONDecodeError:
+        raise InvalidOFRPayloadError(reason=REASON_INVALID_JSON)
+
+    if isinstance(parsed, dict):
+        raw_entries: list[object] = [parsed]
+    elif isinstance(parsed, list):
+        raw_entries = parsed
+    else:
+        raise InvalidOFRPayloadError(reason=REASON_NOT_OBJECT_OR_ARRAY)
+
+    entries: list[Mapping[str, object]] = []
+    for entry in raw_entries:
+        if not isinstance(entry, dict):
+            raise InvalidOFRPayloadError(reason=REASON_ENTRY_NOT_OBJECT)
+        if entry.get("v") != OFR_SCHEMA_VERSION:
+            raise InvalidOFRPayloadError(reason=REASON_UNSUPPORTED_VERSION)
+        entries.append(entry)
+    return tuple(entries)
+
+
+def _optional_str(value: object) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value
+    raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+
+
+def _coerce_wb_shift(value: object) -> int:
+    # JSON booleans are ints in Python; reject them so True is not read as 1.
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+    return value
+
+
+def _number_to_setting_str(value: object) -> str | None:
+    """
+    Render an OFR JSON number as the signed-free string the recipe data holds.
+
+    ``2`` → ``"2"``, ``0.5`` → ``"0.5"``. A whole-valued float collapses to an
+    int form so it matches a value stored without a fractional part.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+    as_float = float(value)
+    as_int = int(as_float)
+    number: int | float = as_int if as_float == as_int else as_float
+    return str(number)
+
+
+def _parse_sensor_names(value: object) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+    names: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+        names.append(item)
+    return tuple(names)
+
+
+def _parse_sources(value: object) -> tuple[recipe_dataclasses.RecipeSourceData, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+    sources: list[recipe_dataclasses.RecipeSourceData] = []
+    for item in value:
+        if not isinstance(item, dict):
+            raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+        url = item.get("url", "")
+        attribution = item.get("attribution", "")
+        if not isinstance(url, str) or not isinstance(attribution, str):
+            raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+        sources.append(
+            recipe_dataclasses.RecipeSourceData(url=url, attribution=attribution)
+        )
+    return tuple(sources)
+
+
+def ofr_entry_to_recipe_data(
+    *, entry: Mapping[str, object]
+) -> recipe_dataclasses.FujifilmRecipeData:
+    """
+    Convert one OFR entry into a :class:`FujifilmRecipeData`.
+
+    Joins ``white_balance="Kelvin"`` and ``wb_kelvin`` back into Filmcase's
+    ``"6500K"`` form, turns OFR JSON numbers into the recipe data's string
+    scale values, and reads ``sensors`` and ``sources``. For a monochrome
+    simulation the color-chrome fields are supplied as ``"Off"`` when omitted
+    (OFR drops them for monochrome, but the recipe data always carries them).
+
+    This does not validate settings consistency: that happens downstream in
+    ``get_or_create_recipe_from_data`` via ``validate_recipe_data``, so a
+    settings-level problem surfaces as an ``InvalidFujifilmRecipeData`` there,
+    not here.
+
+    :raises InvalidOFRPayloadError: If a field has the wrong JSON type, a
+        Kelvin white balance is missing ``wb_kelvin``, the name fails the
+        25-ASCII-character rule, or a sensor name is not recognised.
+    """
+    film_simulation = str(entry.get("film_simulation", ""))
+    is_mono = film_simulation in recipe_constants.MONOCHROMATIC_FILM_SIMULATIONS
+    color_chrome_default = "Off" if is_mono else ""
+
+    white_balance = str(entry.get("white_balance", ""))
+    if white_balance == "Kelvin":
+        kelvin = entry.get("wb_kelvin")
+        if isinstance(kelvin, bool) or not isinstance(kelvin, int):
+            raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
+        white_balance = f"{kelvin}K"
+
+    try:
+        return recipe_dataclasses.FujifilmRecipeData(
+            film_simulation=film_simulation,
+            d_range_priority=str(entry.get("d_range_priority", "")),
+            grain_roughness=str(entry.get("grain_roughness", "")),
+            color_chrome_effect=str(entry.get("color_chrome_effect", color_chrome_default)),
+            color_chrome_fx_blue=str(entry.get("color_chrome_fx_blue", color_chrome_default)),
+            white_balance=white_balance,
+            white_balance_red=_coerce_wb_shift(entry.get("white_balance_red", 0)),
+            white_balance_blue=_coerce_wb_shift(entry.get("white_balance_blue", 0)),
+            sharpness=_number_to_setting_str(entry.get("sharpness")) or "",
+            high_iso_nr=_number_to_setting_str(entry.get("high_iso_nr")) or "",
+            clarity=_number_to_setting_str(entry.get("clarity")),
+            dynamic_range=_optional_str(entry.get("dynamic_range")),
+            grain_size=_optional_str(entry.get("grain_size")),
+            highlight=_number_to_setting_str(entry.get("highlight")),
+            shadow=_number_to_setting_str(entry.get("shadow")),
+            color=_number_to_setting_str(entry.get("color")),
+            monochromatic_color_warm_cool=_number_to_setting_str(
+                entry.get("monochromatic_color_warm_cool")
+            ),
+            monochromatic_color_magenta_green=_number_to_setting_str(
+                entry.get("monochromatic_color_magenta_green")
+            ),
+            name=str(entry.get("name", "")),
+            sensors=_parse_sensor_names(entry.get("sensors")),
+            sources=_parse_sources(entry.get("sources")),
+        )
+    except ValueError:
+        # FujifilmRecipeData's attrs validators reject a too-long/non-ASCII name
+        # or an unknown sensor name; report it as a bad entry.
+        raise InvalidOFRPayloadError(reason=REASON_INVALID_FIELD)
