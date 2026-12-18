@@ -16,6 +16,7 @@ urlpatterns = [
     path("recipes/delete/", views.RemoveRecipes.as_view(), name="recipes-delete"),
     path("recipes/cards/batch/", views.CreateRecipeCardsBatch.as_view(), name="recipes-create-cards-batch"),
     path("recipes/cards/zip/<str:filename>/", views.RecipeCardZipDownload.as_view(), name="recipes-card-zip-download"),
+    path("recipes/export-ofr/", views.ExportRecipesAsOfr.as_view(), name="recipes-export-ofr"),
     path("recipes/import/", views.ImportRecipesFromUploadedFiles.as_view(), name="recipes-import"),
     path("recipes/import-qr-cards/", views.ImportRecipesFromUploadedQrCards.as_view(), name="recipes-import-qr-cards"),
     path("recipes/partial/results/", views.RecipesExplorerResults.as_view(), name="recipes-explorer-partial-results"),

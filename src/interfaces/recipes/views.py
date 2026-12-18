@@ -33,6 +33,7 @@ from src.domain.images import queries as image_queries
 from src.domain.recipes import constants as recipe_constants
 from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import graph as recipe_graph
+from src.domain.recipes import ofr as recipe_ofr
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes import queries as recipe_queries
 from src.domain.settings import queries as settings_queries
@@ -722,6 +723,25 @@ class RecipeCardZipDownload(generic.View):
             as_attachment=True,
             filename=filename,
             content_type="application/zip",
+        )
+
+
+class ExportRecipesAsOfr(generic.View):
+    """
+    Export the selected recipes as an Open Fuji Recipe (OFR) JSON payload.
+    """
+
+    def post(self, request: http.HttpRequest) -> http.HttpResponse:
+        recipe_ids_raw = request.POST.getlist("recipe_ids")
+        try:
+            recipe_ids = [int(pk) for pk in recipe_ids_raw]
+        except (ValueError, TypeError):
+            return http.HttpResponseBadRequest("recipe_ids must be integers")
+        ofr_json = recipe_ofr.recipes_to_ofr_json(recipe_ids=recipe_ids)
+        return shortcuts.render(
+            request,
+            "recipes/partials/ofr_export_result.html",
+            {"ofr_json": ofr_json, "recipe_count": len(recipe_ids)},
         )
 
 

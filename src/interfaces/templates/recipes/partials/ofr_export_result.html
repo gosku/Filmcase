@@ -1,0 +1,19 @@
+{% comment %}
+Result body for the "Export as JSON (OFR)" modal: the OFR payload for the
+selected recipes in a read-only, syntax-highlighted block, with a
+copy-to-clipboard button. The explorer's inline script highlights the payload
+after the HTMX swap and wires the copy button via its data-copy-target; the
+block's textContent stays the raw JSON, so copying is unaffected by the
+highlighting.
+{% endcomment %}
+<h2 id="export-ofr-modal-title">Export as JSON (OFR)</h2>
+<p class="import-modal__desc">
+  {{ recipe_count }} recipe{{ recipe_count|pluralize }} in Open Fuji Recipe
+  format. Copy the payload below to share or import elsewhere.
+</p>
+<pre id="ofr-export-code" class="ofr-code" tabindex="0"
+     aria-label="OFR payload">{{ ofr_json }}</pre>
+<div class="delete-confirm__actions">
+  <button type="button" class="delete-confirm__yes-btn" id="ofr-copy-btn"
+          data-copy-target="#ofr-export-code">Copy to clipboard</button>
+</div>

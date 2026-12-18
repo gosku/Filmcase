@@ -423,6 +423,57 @@
       line-height: 1.5;
     }
 
+    .ofr-textarea {
+      width: 100%;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 0.75rem;
+      resize: vertical;
+      margin-bottom: 1rem;
+      background: #fafafa;
+      color: #222;
+    }
+
+    /* Read-only, syntax-highlighted payload for the OFR export modal. Mirrors
+       .ofr-textarea so the two OFR modals look consistent. */
+    .ofr-code {
+      width: 100%;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 0.75rem;
+      margin: 0 0 1rem;
+      background: #fafafa;
+      color: #222;
+      overflow: auto;
+      white-space: pre;
+      resize: vertical;
+    }
+
+    .ofr-tok-key { color: #0550ae; }
+    .ofr-tok-string { color: #0a7d33; }
+    .ofr-tok-number { color: #b35900; }
+    .ofr-tok-boolean { color: #8250df; }
+    .ofr-tok-null { color: #6e7781; }
+
+    /* The OFR modals carry a large JSON payload, so they grow wider and
+       taller than the other import modals when the viewport has room. The
+       shared .import-modal caps (max-width/max-height) still apply. */
+    #export-ofr-overlay .import-modal,
+    #import-ofr-overlay .import-modal {
+      width: 760px;
+    }
+
+    #export-ofr-overlay .ofr-code,
+    #import-ofr-overlay .ofr-textarea {
+      height: 60vh;
+    }
+
     .upload-from-computer-btn {
       display: inline-block;
       padding: 0.5rem 1rem;
@@ -958,6 +1009,24 @@
       </div>
     </div>
 
+    <!-- Export as JSON (OFR) modal -->
+    <div class="import-overlay" id="export-ofr-overlay" hidden>
+      <div class="import-modal" role="dialog" aria-modal="true" aria-labelledby="export-ofr-modal-title">
+        <button class="import-modal__close" id="close-export-ofr-btn" aria-label="Close">&#x2715;</button>
+        <div id="export-ofr-modal-body">
+          <h2 id="export-ofr-modal-title">Export as JSON (OFR)</h2>
+          <p class="import-modal__desc">Preparing the OFR payload&hellip;</p>
+          <form id="export-ofr-form"
+                hx-post="{% url 'recipes-export-ofr' %}"
+                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                hx-target="#export-ofr-modal-body"
+                hx-swap="innerHTML">
+            <div id="export-ofr-pks-container"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <div class="recipe-gallery-scroll">
       <div id="recipe-gallery-results" class="recipe-grid">
         {% include "recipes/includes/recipe_results.html" %}
@@ -1239,6 +1308,97 @@
     document.body.addEventListener('htmx:afterSwap', function (e) {
       if (e.detail.target.id !== 'create-cards-modal-body') return;
       _hadResult = !!e.detail.target.querySelector('[data-all-succeeded]');
+    });
+  }());
+</script>
+
+<script>
+  // "Export as JSON (OFR)" action: gather the selected recipes, open the modal
+  // and immediately POST them, then render the copy-able payload.
+  (function () {
+    var overlay = document.getElementById('export-ofr-overlay');
+    var closeBtn = document.getElementById('close-export-ofr-btn');
+    var body = document.getElementById('export-ofr-modal-body');
+    // Snapshot the form body so re-opening starts from a clean request, not the
+    // previous run's result.
+    var _formHTML = body.innerHTML;
+
+    function handleClose() { overlay.hidden = true; }
+
+    function openModal() {
+      body.innerHTML = _formHTML;
+      htmx.process(body);
+
+      var pks = recipeMultiSelect.getSelectedPks();
+      var container = document.getElementById('export-ofr-pks-container');
+      pks.forEach(function (pk) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'recipe_ids';
+        input.value = pk;
+        container.appendChild(input);
+      });
+
+      overlay.hidden = false;
+      document.getElementById('ms-actions-dropdown').hidden = true;
+      // Fetch the payload straight away; the response replaces the form body.
+      document.getElementById('export-ofr-form').requestSubmit();
+    }
+
+    document.getElementById('ms-export-ofr-btn').addEventListener('click', openModal);
+    closeBtn.addEventListener('click', handleClose);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) handleClose();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !overlay.hidden) handleClose();
+    });
+
+    function escapeHTML(text) {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // Wrap JSON tokens in classed spans. Operates on already-escaped text, so
+    // the only live markup is the spans this function adds.
+    function highlightJSON(escaped) {
+      var pattern = /("(?:\\.|[^"\\])*"(\s*:)?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?)/g;
+      return escaped.replace(pattern, function (match) {
+        var cls = 'ofr-tok-number';
+        if (match[0] === '"') {
+          cls = /:\s*$/.test(match) ? 'ofr-tok-key' : 'ofr-tok-string';
+        } else if (match === 'true' || match === 'false') {
+          cls = 'ofr-tok-boolean';
+        } else if (match === 'null') {
+          cls = 'ofr-tok-null';
+        }
+        return '<span class="' + cls + '">' + match + '</span>';
+      });
+    }
+
+    // Colour the payload once HTMX swaps the result in. textContent stays the
+    // raw JSON afterwards, so copying is unaffected.
+    document.body.addEventListener('htmx:afterSwap', function (e) {
+      if (e.detail.target.id !== 'export-ofr-modal-body') return;
+      var pre = document.getElementById('ofr-export-code');
+      if (pre) pre.innerHTML = highlightJSON(escapeHTML(pre.textContent));
+    });
+
+    // Copy the payload to the clipboard. Delegated because the button arrives
+    // with the HTMX response, and it carries its target in data-copy-target.
+    document.body.addEventListener('click', function (e) {
+      var btn = e.target.closest('#ofr-copy-btn');
+      if (!btn) return;
+      var target = document.querySelector(btn.dataset.copyTarget);
+      if (!target || !navigator.clipboard) return;
+      var text = target.value !== undefined ? target.value : target.textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        var original = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = original; }, 1500);
+      });
     });
   }());
 </script>
