@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
 from src.data import models
@@ -140,3 +140,26 @@ def recipe_to_ofr_dict(*, recipe: models.FujifilmRecipe) -> dict[str, object]:
         ]
     document.update(settings)
     return document
+
+
+def recipes_to_ofr_json(*, recipe_ids: Sequence[int]) -> str:
+    """
+    Serialize the given recipes into a pretty-printed OFR JSON array string.
+
+    Recipes are emitted in the order their ids are given, so the export mirrors
+    the user's selection; ids with no matching recipe are skipped. Sensors and
+    sources are prefetched so the whole batch costs a fixed number of queries
+    regardless of how many recipes are selected.
+    """
+    recipes_by_id = {
+        recipe.pk: recipe
+        for recipe in models.FujifilmRecipe.objects.filter(
+            pk__in=recipe_ids
+        ).prefetch_related("sensors", "sources")
+    }
+    documents = [
+        recipe_to_ofr_dict(recipe=recipes_by_id[recipe_id])
+        for recipe_id in recipe_ids
+        if recipe_id in recipes_by_id
+    ]
+    return json.dumps(documents, indent=2)
