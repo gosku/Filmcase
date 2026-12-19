@@ -22,6 +22,7 @@ from src.application.usecases.recipes import create_recipe_card as create_recipe
 from src.application.usecases.recipes import create_recipe_cards_batch as create_recipe_cards_batch_uc
 from src.application.usecases.recipes import create_recipe_manually as create_recipe_manually_uc
 from src.application.usecases.recipes import create_recipe_version as create_recipe_version_uc
+from src.application.usecases.recipes import import_recipes_from_ofr as import_ofr_uc
 from src.application.usecases.recipes import import_recipes_from_uploaded_files as import_recipes_uc
 from src.application.usecases.recipes import import_recipes_from_uploaded_qr_cards as import_qr_cards_uc
 from src.application.usecases.recipes import preview_recipe_card as preview_recipe_card_uc
@@ -33,6 +34,7 @@ from src.domain.images import queries as image_queries
 from src.domain.recipes import constants as recipe_constants
 from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.domain.recipes import graph as recipe_graph
+from src.domain.recipes import ofr as recipe_ofr
 from src.domain.recipes import operations as recipe_operations
 from src.domain.recipes import queries as recipe_queries
 from src.domain.settings import queries as settings_queries
@@ -725,6 +727,25 @@ class RecipeCardZipDownload(generic.View):
         )
 
 
+class ExportRecipesAsOfr(generic.View):
+    """
+    Export the selected recipes as an Open Fuji Recipe (OFR) JSON payload.
+    """
+
+    def post(self, request: http.HttpRequest) -> http.HttpResponse:
+        recipe_ids_raw = request.POST.getlist("recipe_ids")
+        try:
+            recipe_ids = [int(pk) for pk in recipe_ids_raw]
+        except (ValueError, TypeError):
+            return http.HttpResponseBadRequest("recipe_ids must be integers")
+        ofr_json = recipe_ofr.recipes_to_ofr_json(recipe_ids=recipe_ids)
+        return shortcuts.render(
+            request,
+            "recipes/partials/ofr_export_result.html",
+            {"ofr_json": ofr_json, "recipe_count": len(recipe_ids)},
+        )
+
+
 class ImportRecipesFromUploadedFiles(generic.View):
     """
     Import recipes from uploaded image files.
@@ -793,6 +814,51 @@ class ImportRecipesFromUploadedQrCards(generic.View):
         return shortcuts.render(
             request,
             "recipes/partials/_import_result.html",
+            {
+                "imported": result.imported,
+                "failed": result.failed,
+                "created_count": len(result.created),
+                "updated_count": len(result.updated),
+            },
+        )
+
+
+class ImportRecipesFromOfr(generic.View):
+    """
+    Import recipes from a pasted OFR (Open Fuji Recipe) JSON payload.
+    """
+
+    def post(self, request: http.HttpRequest) -> http.HttpResponse:
+        payload = request.POST.get("payload", "")
+        if not payload.strip():
+            return shortcuts.render(
+                request,
+                "recipes/partials/_ofr_import_result.html",
+                {"error": "Paste an OFR payload to import."},
+            )
+
+        try:
+            result = import_ofr_uc.import_recipes_from_ofr(payload=payload)
+        except import_ofr_uc.InvalidOFRPayloadError:
+            return shortcuts.render(
+                request,
+                "recipes/partials/_ofr_import_result.html",
+                {
+                    "error": "That does not look like a valid OFR payload. "
+                    "Paste a JSON object, or an array, of OFR recipes."
+                },
+            )
+        except Exception:
+            structlog.get_logger().exception("Unexpected error in ImportRecipesFromOfr.post")
+            return shortcuts.render(
+                request,
+                "recipes/partials/_ofr_import_result.html",
+                {"error": "An unexpected error occurred. Please try again."},
+            )
+
+        return shortcuts.render(
+            request,
+            "recipes/partials/_ofr_import_result.html",
             {
                 "imported": result.imported,
                 "failed": result.failed,

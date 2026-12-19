@@ -30,6 +30,19 @@ def _validate_sensors(
 
 
 @attrs.frozen
+class RecipeSourceData:
+    """
+    A published source a recipe came from: an OFR ``sources`` entry.
+
+    Provenance metadata carried alongside the settings. ``attribution`` is the
+    human-readable credit (e.g. "Fuji X Weekly"); either value may be empty.
+    """
+
+    url: str
+    attribution: str = ""
+
+
+@attrs.frozen
 class FujifilmRecipeData:
     film_simulation: str
     d_range_priority: str
@@ -53,6 +66,7 @@ class FujifilmRecipeData:
     name: str = attrs.field(default="", validator=_validate_name)
     sensors: tuple[str, ...] = attrs.field(default=(), validator=_validate_sensors)
     description: str = ""
+    sources: tuple[RecipeSourceData, ...] = ()
 
 
 class RecipeImportOutcome(enum.Enum):

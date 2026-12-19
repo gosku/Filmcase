@@ -7,6 +7,7 @@ from ._recipes import (
     RecipeCard,
     RecipeGroup,
     RecipeGroupMember,
+    RecipeSource,
     Sensor,
 )
 from ._sync_run import SyncRun
@@ -22,6 +23,7 @@ __all__ = [
     "RecipeCard",
     "RecipeGroup",
     "RecipeGroupMember",
+    "RecipeSource",
     "Sensor",
     "SyncRun",
 ]

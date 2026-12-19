@@ -1,0 +1,40 @@
+{% comment %}
+Result body for the "Import from JSON (OFR)" modal. Mirrors _import_result.html
+but talks about recipes (OFR entries), not uploaded files.
+{% endcomment %}
+{% if error %}
+<div class="import-result import-result--error">
+  <p class="import-result__message">{{ error }}</p>
+</div>
+
+{% elif imported is not None %}
+<div class="import-result import-result--done" data-ofr-import-done="true">
+  {% if imported %}
+  <p class="import-result__message import-result__message--success">
+    {{ imported|length }} recipe{{ imported|length|pluralize }} imported successfully.
+  </p>
+  {% endif %}
+
+  {% if created_count or updated_count %}
+  <p class="import-result__message">
+    {{ created_count }} recipe{{ created_count|pluralize }} created,
+    {{ updated_count }} existing recipe{{ updated_count|pluralize }} updated.
+  </p>
+  {% endif %}
+
+  {% if failed %}
+  <p class="import-result__message import-result__message--warning">
+    {{ failed|length }} recipe{{ failed|length|pluralize }} could not be imported:
+  </p>
+  <ul class="import-result__failed-list">
+    {% for name in failed %}
+    <li>{{ name }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if not imported and not failed %}
+  <p class="import-result__message">No recipes were found in the payload.</p>
+  {% endif %}
+</div>
+{% endif %}
