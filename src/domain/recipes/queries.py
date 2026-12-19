@@ -180,30 +180,50 @@ class RecipeComparisonResult:
 
 
 def get_default_recipe_for_film_simulation(
-    *, film_simulation: str,
+    *, film_simulation: str, sensor_values: Sequence[str] = (),
 ) -> models.FujifilmRecipe | None:
     """
     Return the most-used recipe for the given film simulation.
 
     "Most-used" is defined as the recipe linked to the greatest number of images.
     Ties are broken by ascending pk (earliest created recipe wins).
-    Returns None when no recipes exist for the film simulation.
+    Returns None when no recipes match.
+
+    When *sensor_values* is non-empty, the choice is restricted to recipes
+    matching that sensor selection (via `filter_recipes_by_sensors`, honouring
+    the "none" sentinel). This keeps the graph's centred recipe inside the
+    sensor filter rather than falling back to a busier recipe the filter hides.
     """
-    from django.db.models import Count
+    queryset = models.FujifilmRecipe.objects.filter(film_simulation=film_simulation)
+    if sensor_values:
+        # Match via a pk subquery rather than joining the sensors M2M directly,
+        # so the image_count annotation is not multiplied by matched sensor rows.
+        matching_pks = filter_queries.filter_recipes_by_sensors(
+            models.FujifilmRecipe.objects.all(), sensor_values
+        ).values("pk")
+        queryset = queryset.filter(pk__in=matching_pks)
     return (
-        models.FujifilmRecipe.objects
-        .filter(film_simulation=film_simulation)
+        queryset
         .annotate(image_count=Count("images"))
         .order_by("-image_count", "pk")
         .first()
     )
 
 
-def get_recipes_by_film_simulation(*, film_simulation: str) -> list[models.FujifilmRecipe]:
+def get_recipes_by_film_simulation(
+    *, film_simulation: str, sensor_values: Sequence[str] = (),
+) -> list[models.FujifilmRecipe]:
     """
     Return all recipes whose film_simulation matches exactly.
+
+    When *sensor_values* is non-empty, the result is further restricted to recipes
+    matching that sensor selection (via `filter_recipes_by_sensors`, which honours
+    the "none" sentinel for sensorless recipes); an empty selection keeps all.
     """
-    return list(models.FujifilmRecipe.objects.filter(film_simulation=film_simulation))
+    queryset = models.FujifilmRecipe.objects.filter(film_simulation=film_simulation)
+    if sensor_values:
+        queryset = filter_queries.filter_recipes_by_sensors(queryset, sensor_values)
+    return list(queryset)
 
 
 def get_distinct_film_simulations() -> list[str]:
@@ -245,14 +265,32 @@ def sensorless_recipes_exist() -> bool:
     return models.FujifilmRecipe.objects.filter(sensors__isnull=True).exists()
 
 
-def get_film_simulations_with_multiple_recipes() -> list[str]:
+def get_film_simulations_with_multiple_recipes(
+    *, sensor_values: Sequence[str] = (),
+) -> list[str]:
     """
-    Return film simulations that have more than one recipe, sorted.
+    Return the film simulations the network graph's selector should offer, sorted.
 
-    Film simulations with only one recipe produce a trivial (single-node) graph
-    and are excluded from graph filter controls.
+    Without a sensor selection this is every film simulation with more than one
+    recipe: a single-recipe film simulation produces a trivial (single-node)
+    graph and is left out.
+
+    When *sensor_values* is non-empty the list is instead every film simulation
+    present among the recipes matching that selection (via
+    `filter_recipes_by_sensors`, honouring the "none" sentinel), so the selector
+    offers exactly the film simulations the filter can show. A single matching
+    recipe is kept here: under an explicit sensor filter the user has already
+    narrowed the set, so even a one-node graph is worth offering.
     """
-    from django.db.models import Count
+    if sensor_values:
+        return list(
+            filter_queries.filter_recipes_by_sensors(
+                models.FujifilmRecipe.objects.all(), sensor_values
+            )
+            .values_list("film_simulation", flat=True)
+            .distinct()
+            .order_by("film_simulation")
+        )
     return list(
         models.FujifilmRecipe.objects
         .values("film_simulation")
