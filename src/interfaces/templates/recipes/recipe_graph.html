@@ -98,19 +98,37 @@
     var namedOnly = initData.named_only;
     var minSimilarityPct = initData.min_similarity_pct;
 
+    // The sensor filter's current selection, seeded from the checkboxes the
+    // server rendered (which reflect the ?sensors= query the page loaded with).
+    function readSensorsFromDom() {
+      var checked = document.querySelectorAll(".graph-sensor-filter__input:checked");
+      return Array.prototype.map.call(checked, function (input) { return input.value; });
+    }
+    var sensorValues = readSensorsFromDom();
+
     // Remember the "Named recipes only" choice so links into the graph (the nav
     // tab, the recipe detail's "View in graph") can carry it; see _top_nav.html.
     function storeNamedOnly(named) {
       try { localStorage.setItem("graphNamedOnly", named ? "1" : "0"); } catch (e) {}
     }
 
-    function graphUrl(recipeId, named, minPct) {
-      var url = "/recipes/graph/" + recipeId + "/?min_similarity=" + minPct;
-      return named ? url + "&named=1" : url;
+    // The sensor filter is shared with the gallery and catalog, so it persists
+    // under one key that _top_nav.html pins into links across all three.
+    function storeSensors(sensors) {
+      try { localStorage.setItem("sensorFilter", JSON.stringify(sensors)); } catch (e) {}
     }
 
-    function loadGraph(recipeId, named, minPct) {
-      var url = graphUrl(recipeId, named, minPct);
+    function graphUrl(recipeId, named, minPct, sensors) {
+      var url = "/recipes/graph/" + recipeId + "/?min_similarity=" + minPct;
+      if (named) { url += "&named=1"; }
+      (sensors || []).forEach(function (sensor) {
+        url += "&sensors=" + encodeURIComponent(sensor);
+      });
+      return url;
+    }
+
+    function loadGraph(recipeId, named, minPct, sensors) {
+      var url = graphUrl(recipeId, named, minPct, sensors);
       fetch(url, {headers: {"Accept": "application/json"}})
         .then(function (response) { return response.json(); })
         .then(function (data) {
@@ -133,12 +151,17 @@
       rootLabel: initData.root_label,
       // Re-root onto the selected recipe without a page reload.
       onSelectedGraphRequested: function (nodeId) {
-        loadGraph(nodeId, namedOnly, minSimilarityPct);
+        loadGraph(nodeId, namedOnly, minSimilarityPct, sensorValues);
       },
       onNamedOnlyChanged: function (nextNamedOnly) {
         namedOnly = nextNamedOnly;
         storeNamedOnly(namedOnly);
-        loadGraph(graph.getRootId(), namedOnly, minSimilarityPct);
+        loadGraph(graph.getRootId(), namedOnly, minSimilarityPct, sensorValues);
+      },
+      onSensorFilterChanged: function (nextSensors) {
+        sensorValues = nextSensors;
+        storeSensors(sensorValues);
+        loadGraph(graph.getRootId(), namedOnly, minSimilarityPct, sensorValues);
       },
     });
 
@@ -154,7 +177,7 @@
       });
       thresholdSlider.addEventListener("change", function () {
         minSimilarityPct = Number(thresholdSlider.value);
-        loadGraph(graph.getRootId(), namedOnly, minSimilarityPct);
+        loadGraph(graph.getRootId(), namedOnly, minSimilarityPct, sensorValues);
       });
     }
 

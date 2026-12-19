@@ -3,7 +3,7 @@ Legend plus the recipe list, shared by both graph pages. Re-rendered on its own
 and swapped in when the film simulation or the named-only filter changes, so it
 must not depend on anything outside this context.
 
-Context: recipes_by_similarity, root_id, named_only, comparing (bool).
+Context: recipes_by_similarity, root_id, named_only, sensor_options, comparing (bool).
 {% endcomment %}
 <div class="graph-sidebar__section">
   <div class="graph-sidebar__label">Legend</div>
@@ -36,6 +36,18 @@ Context: recipes_by_similarity, root_id, named_only, comparing (bool).
     <input type="checkbox" id="named-only-toggle"{% if named_only %} checked{% endif %}>
     Named recipes only
   </label>
+
+  {% if sensor_options %}
+  <div class="graph-sensor-filter" id="graph-sensor-filter">
+    <span class="graph-sensor-filter__label">Sensor</span>
+    {% for option in sensor_options %}
+    <label class="toggle-switch graph-sidebar__filter">
+      <input type="checkbox" class="graph-sensor-filter__input" value="{{ option.value }}"{% if option.checked %} checked{% endif %}>
+      {{ option.label }}
+    </label>
+    {% endfor %}
+  </div>
+  {% endif %}
 
   <ul class="graph-recipe-list" id="graph-recipe-list">
     {% for row in recipes_by_similarity %}

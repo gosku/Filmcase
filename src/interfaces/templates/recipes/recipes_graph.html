@@ -91,10 +91,46 @@
 
     var select = document.getElementById("film-sim-select");
 
+    // The sensor filter's current selection, seeded from the checkboxes the
+    // server rendered (which reflect the ?sensors= query the page loaded with).
+    function readSensorsFromDom() {
+      var checked = document.querySelectorAll(".graph-sensor-filter__input:checked");
+      return Array.prototype.map.call(checked, function (input) { return input.value; });
+    }
+    var sensorValues = readSensorsFromDom();
+
     // Remember the "Named recipes only" choice so links into the graph (the nav
     // tab, the recipe detail's "View in graph") can carry it; see _top_nav.html.
     function storeNamedOnly(named) {
       try { localStorage.setItem("graphNamedOnly", named ? "1" : "0"); } catch (e) {}
+    }
+
+    // The sensor filter is shared with the gallery and catalog, so it persists
+    // under one key that _top_nav.html pins into links across all three.
+    function storeSensors(sensors) {
+      try { localStorage.setItem("sensorFilter", JSON.stringify(sensors)); } catch (e) {}
+    }
+
+    function sensorQuery(sensors) {
+      return (sensors || []).map(function (sensor) {
+        return "&sensors=" + encodeURIComponent(sensor);
+      }).join("");
+    }
+
+    // The sensor filter narrows which film simulations the graph can show, so a
+    // partial reload rebuilds the selector from the server's filtered list and
+    // the film simulation it resolved as active (which may have fallen back when
+    // the chosen one has no recipes under the filter).
+    function rebuildFilmSimSelect(sims, active) {
+      if (!sims) { return; }
+      select.innerHTML = "";
+      sims.forEach(function (sim) {
+        var option = document.createElement("option");
+        option.value = sim;
+        option.textContent = sim;
+        if (sim === active) { option.selected = true; }
+        select.appendChild(option);
+      });
     }
 
     var graph = RecipeGraph.init({
@@ -103,13 +139,22 @@
       rootId: initData.root_id,
       rootLabel: initData.root_label,
       // Opening a node's own graph is a full navigation, so it carries the named
-      // choice as a query param the way the pinned links do.
+      // choice and sensor filter as query params the way the pinned links do.
       onSelectedGraphRequested: function (nodeId) {
-        window.location.href = "/recipes/graph/" + nodeId + "/" + (namedOnly ? "?named=1" : "");
+        var query = namedOnly ? "named=1" : "";
+        query += sensorQuery(sensorValues);
+        // sensorQuery prefixes each term with "&"; a leading one becomes "?".
+        var suffix = query ? "?" + query.replace(/^&/, "") : "";
+        window.location.href = "/recipes/graph/" + nodeId + "/" + suffix;
       },
       onNamedOnlyChanged: function (nextNamedOnly) {
         namedOnly = nextNamedOnly;
         storeNamedOnly(namedOnly);
+        loadGraph(select.value, namedOnly, true);
+      },
+      onSensorFilterChanged: function (nextSensors) {
+        sensorValues = nextSensors;
+        storeSensors(sensorValues);
         loadGraph(select.value, namedOnly, true);
       },
     });
@@ -120,7 +165,8 @@
 
     function graphUrl(sim, named) {
       var url = "/recipes/graph/?film_sim=" + encodeURIComponent(sim);
-      return named ? url + "&named=1" : url;
+      if (named) { url += "&named=1"; }
+      return url + sensorQuery(sensorValues);
     }
 
     // The film-simulation selector and the All / Named switch both reload the
@@ -133,6 +179,7 @@
       fetch(url, {headers: {"Accept": "application/json"}})
         .then(function (response) { return response.json(); })
         .then(function (data) {
+          rebuildFilmSimSelect(data.film_simulations, data.active_film_simulation);
           graph.replaceGraph({
             elements: data.elements,
             rootId: data.root_id,
@@ -152,9 +199,11 @@
       var params = new URLSearchParams(window.location.search);
       var sim = params.get("film_sim") || defaultFilmSim;
       var named = params.get("named") === "1";
-      if (select.value !== sim || named !== namedOnly) {
+      var sensors = params.getAll("sensors");
+      if (select.value !== sim || named !== namedOnly || sensors.join(",") !== sensorValues.join(",")) {
         select.value = sim;
         namedOnly = named;
+        sensorValues = sensors;
         loadGraph(sim, named, false);
       }
     });

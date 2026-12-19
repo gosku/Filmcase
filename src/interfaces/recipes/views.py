@@ -365,19 +365,74 @@ class GraphRecipeRow:
         ]
 
 
+@_attrs.frozen
+class GraphSensorOption:
+    """
+    One checkbox in the graph sidebar's sensor filter, ready to render.
+    """
+
+    value: str
+    label: str
+    checked: bool
+
+    @classmethod
+    def build(
+        cls,
+        *,
+        available_sensors: tuple[str, ...],
+        selected_sensors: tuple[str, ...],
+        include_none: bool,
+    ) -> list["GraphSensorOption"]:
+        """
+        Build one option per sensor plus, when relevant, the "not assigned"
+        (sensorless) option, each pre-checked when it is in *selected_sensors*.
+
+        *available_sensors* is the sensors in use (one checkbox each). Any sensor
+        the current selection names but that is not in use is still rendered, so
+        a pinned ``?sensors=`` value keeps showing as checked rather than
+        silently vanishing.
+
+        The "not assigned" option is offered only when *include_none* is set
+        (some recipe has no sensor) or it is the current selection; otherwise it
+        would be a filter that matches nothing, the way an unused sensor is left
+        out of *available_sensors*.
+        """
+        selected = set(selected_sensors)
+        names = sorted(
+            set(available_sensors) | (selected - {filter_queries.SENSOR_NONE_VALUE})
+        )
+        options = [
+            cls(value=name, label=name, checked=name in selected)
+            for name in names
+        ]
+        if include_none or filter_queries.SENSOR_NONE_VALUE in selected:
+            options.append(cls(
+                value=filter_queries.SENSOR_NONE_VALUE,
+                label=filter_queries.SENSOR_NONE_LABEL,
+                checked=filter_queries.SENSOR_NONE_VALUE in selected,
+            ))
+        return options
+
+
 def _render_graph_sidebar(
     *,
     request: http.HttpRequest,
     rows: list[GraphRecipeRow],
     named_only: bool,
+    sensor_options: list[GraphSensorOption],
     comparing: bool = False,
 ) -> str:
     """
-    Render the graph sidebar's legend and recipe list as an HTML fragment.
+    Render the graph sidebar's legend, sensor filter and recipe list as HTML.
     """
     return loader.render_to_string(
         "recipes/includes/graph_sidebar_body.html",
-        {"recipes_by_similarity": rows, "named_only": named_only, "comparing": comparing},
+        {
+            "recipes_by_similarity": rows,
+            "named_only": named_only,
+            "sensor_options": sensor_options,
+            "comparing": comparing,
+        },
         request=request,
     )
 
@@ -389,6 +444,16 @@ def _named_only(request: http.HttpRequest) -> bool:
     Absent means off, so the graph shows every recipe unless asked otherwise.
     """
     return request.GET.get("named") in {"1", "true", "on"}
+
+
+def _sensors(request: http.HttpRequest) -> list[str]:
+    """
+    Read the graph's sensor filter from the query string (repeatable ``sensors``).
+
+    An empty selection means no filtering, so the graph shows every recipe. The
+    "none" sentinel (sensorless recipes) is passed through unchanged.
+    """
+    return request.GET.getlist("sensors")
 
 
 def _min_similarity(request: http.HttpRequest) -> float:
@@ -418,6 +483,7 @@ class RecipesGraph(generic.View):
         result = build_graph_uc.build_recipe_network(
             film_simulation=film_simulation,
             named_only=_named_only(request),
+            sensor_values=_sensors(request),
         )
         root_id = result.graph_data.root_id
         cyto_elements = _cyto_elements(graph_data=result.graph_data)
@@ -432,10 +498,16 @@ class RecipesGraph(generic.View):
             if panel is not None:
                 root_label = panel.reference.label
                 panel_html = _render_comparison_panel(request=request, panel=panel)
+        sensor_options = GraphSensorOption.build(
+            available_sensors=result.available_sensors,
+            selected_sensors=result.selected_sensors,
+            include_none=result.has_sensorless_recipes,
+        )
         sidebar_html = _render_graph_sidebar(
             request=request,
             rows=GraphRecipeRow.from_nodes(result.recipes_by_similarity, root_id),
             named_only=result.named_only,
+            sensor_options=sensor_options,
         )
 
         if request.headers.get("Accept") == "application/json":
@@ -443,6 +515,11 @@ class RecipesGraph(generic.View):
                 "elements": cyto_elements,
                 "root_id": root_id,
                 "root_label": root_label,
+                # The sensor filter can change which film simulations the graph
+                # offers and which one is active, so a partial reload refreshes
+                # the selector too, not just the graph and sidebar.
+                "film_simulations": list(result.film_simulations),
+                "active_film_simulation": result.active_film_simulation,
                 "sidebar_html": sidebar_html,
                 "panel_html": panel_html,
             })
@@ -453,6 +530,7 @@ class RecipesGraph(generic.View):
             "active_film_simulation": result.active_film_simulation,
             "root_label": root_label,
             "named_only": result.named_only,
+            "sensor_options": sensor_options,
             "recipes_by_similarity": GraphRecipeRow.from_nodes(result.recipes_by_similarity, root_id),
             "comparing": False,
             "panel_html": panel_html,
@@ -477,16 +555,23 @@ class RecipeGraph(generic.View):
             root=self.recipe,
             min_similarity=_min_similarity(request),
             named_only=_named_only(request),
+            sensor_values=_sensors(request),
         )
         cyto_elements = _cyto_elements(graph_data=result.graph_data)
         panel = recipe_queries.build_comparison_panel(path_ids=[self.recipe.pk])
         panel_html = _render_comparison_panel(request=request, panel=panel) if panel is not None else ""
+        sensor_options = GraphSensorOption.build(
+            available_sensors=result.available_sensors,
+            selected_sensors=result.selected_sensors,
+            include_none=result.has_sensorless_recipes,
+        )
         sidebar_html = _render_graph_sidebar(
             request=request,
             rows=GraphRecipeRow.from_nodes(
                 result.recipes_by_similarity, result.graph_data.root_id,
             ),
             named_only=result.named_only,
+            sensor_options=sensor_options,
         )
 
         if request.headers.get("Accept") == "application/json":
@@ -505,6 +590,7 @@ class RecipeGraph(generic.View):
             "panel_html": panel_html,
             "recipe_name": result.root_label,
             "named_only": result.named_only,
+            "sensor_options": sensor_options,
             "recipes_by_similarity": GraphRecipeRow.from_nodes(
                 result.recipes_by_similarity, result.graph_data.root_id,
             ),
