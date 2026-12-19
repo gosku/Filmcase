@@ -397,3 +397,72 @@
     document.body.addEventListener('htmx:afterSettle', pinGraphLinks);
   }());
 </script>
+
+<script>
+  // The sensor filter is shared across the gallery, the recipe catalog and the
+  // recipe graph. It persists in localStorage under one key and is pinned into
+  // every link to those three sections as repeatable ?sensors= params, so the
+  // selection follows the user between them without an extra request (the same
+  // strategy as rating_first and named). An empty selection drops the param,
+  // keeping URLs clean. Re-run after htmx swaps so injected links are covered.
+  (function () {
+    var galleryPath = "{% url 'gallery' %}";
+    var catalogPath = "{% url 'recipes-explorer' %}";
+    var graphPrefix = "{% url 'recipes-graph' %}";
+
+    function storedSensors() {
+      var raw;
+      try { raw = localStorage.getItem('sensorFilter'); } catch (e) { return []; }
+      if (!raw) { return []; }
+      try {
+        var parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) { return []; }
+    }
+
+    function targetsSensorFilter(pathname) {
+      // The graph lives under the catalog prefix, so match it first; a bare
+      // catalog link is the exact path, never the graph's deeper one.
+      return pathname.indexOf(graphPrefix) === 0
+        || pathname === catalogPath
+        || pathname === galleryPath;
+    }
+
+    function pinSensorLinks() {
+      var sensors = storedSensors();
+      document.querySelectorAll('a[href]').forEach(function (a) {
+        var url;
+        try { url = new URL(a.href, window.location.origin); } catch (e) { return; }
+        if (!targetsSensorFilter(url.pathname)) { return; }
+        url.searchParams.delete('sensors');
+        sensors.forEach(function (sensor) { url.searchParams.append('sensors', sensor); });
+        a.setAttribute('href', url.pathname + url.search + url.hash);
+      });
+    }
+
+    // Mirror a change to any sensor control into the shared localStorage key and
+    // re-pin the links, so the selection carries to the other sections. The
+    // gallery and catalog use sidebar checkboxes named "sensors"; the graph uses
+    // its own control (class graph-sensor-filter__input). Only one kind exists on
+    // any page, so the matching selector gathers the current selection.
+    document.addEventListener('change', function (event) {
+      var target = event.target;
+      if (!target) { return; }
+      var isGraphSensor = target.classList && target.classList.contains('graph-sensor-filter__input');
+      var isSidebarSensor = target.name === 'sensors';
+      if (!isGraphSensor && !isSidebarSensor) { return; }
+      var selector = isGraphSensor ? '.graph-sensor-filter__input:checked' : 'input[name="sensors"]:checked';
+      var checked = document.querySelectorAll(selector);
+      var values = Array.prototype.map.call(checked, function (input) { return input.value; });
+      try { localStorage.setItem('sensorFilter', JSON.stringify(values)); } catch (e) {}
+      pinSensorLinks();
+    });
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', pinSensorLinks);
+    } else {
+      pinSensorLinks();
+    }
+    document.body.addEventListener('htmx:afterSettle', pinSensorLinks);
+  }());
+</script>
