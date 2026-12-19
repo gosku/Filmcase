@@ -218,6 +218,33 @@ def get_distinct_film_simulations() -> list[str]:
     )
 
 
+def get_all_sensor_names() -> tuple[str, ...]:
+    """
+    Return the names of sensors attached to at least one recipe, sorted.
+
+    Used by the graph sidebar's sensor filter to render one checkbox per sensor
+    in use, so the control never offers a seeded sensor that no recipe carries.
+    """
+    return tuple(
+        models.Sensor.objects
+        .filter(recipes__isnull=False)
+        .distinct()
+        .order_by("name")
+        .values_list("name", flat=True)
+    )
+
+
+def sensorless_recipes_exist() -> bool:
+    """
+    Return whether any recipe has no sensor assigned.
+
+    Drives whether the graph sidebar's sensor filter offers the "not assigned"
+    option: with no sensorless recipe that option would match nothing, so it is
+    left out, the same way the control only lists sensors that are in use.
+    """
+    return models.FujifilmRecipe.objects.filter(sensors__isnull=True).exists()
+
+
 def get_film_simulations_with_multiple_recipes() -> list[str]:
     """
     Return film simulations that have more than one recipe, sorted.

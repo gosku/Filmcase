@@ -1,11 +1,15 @@
 import pytest
 
+from src.domain.recipes.filter_queries import SENSOR_NONE_VALUE
+from src.domain.recipes.operations import set_recipe_sensors
 from src.domain.recipes.queries import (
+    get_all_sensor_names,
     get_default_recipe_for_film_simulation,
     get_distinct_film_simulations,
     get_film_simulations_with_multiple_recipes,
     get_image_counts_for_film_simulation,
     get_recipes_by_film_simulation,
+    sensorless_recipes_exist,
 )
 from tests.factories import FujifilmRecipeFactory, ImageFactory
 
@@ -223,3 +227,76 @@ class TestGetImageCountsForFilmSimulation:
         result = get_image_counts_for_film_simulation(film_simulation="Provia")
 
         assert isinstance(result, dict)
+
+
+@pytest.mark.django_db
+class TestGetAllSensorNames:
+    def test_returns_only_sensors_attached_to_a_recipe(self):
+        recipe = FujifilmRecipeFactory()
+        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV",))
+
+        result = get_all_sensor_names()
+
+        assert result == ("X-Trans IV",)
+
+    def test_excludes_seeded_sensors_that_no_recipe_uses(self):
+        recipe = FujifilmRecipeFactory()
+        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV",))
+
+        result = get_all_sensor_names()
+
+        assert "X-Trans III" not in result
+
+    def test_returns_empty_when_no_recipe_has_sensors(self):
+        FujifilmRecipeFactory()
+
+        result = get_all_sensor_names()
+
+        assert result == ()
+
+    def test_lists_each_in_use_sensor_once(self):
+        r1 = FujifilmRecipeFactory(grain_roughness="Off")
+        set_recipe_sensors(recipe=r1, sensor_names=("X-Trans IV",))
+        r2 = FujifilmRecipeFactory(grain_roughness="Strong")
+        set_recipe_sensors(recipe=r2, sensor_names=("X-Trans IV", "X-Trans III"))
+
+        result = get_all_sensor_names()
+
+        assert result == ("X-Trans III", "X-Trans IV")
+
+    def test_returns_names_sorted(self):
+        recipe = FujifilmRecipeFactory()
+        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV", "X-Trans III"))
+
+        result = get_all_sensor_names()
+
+        assert list(result) == sorted(result)
+
+    def test_returns_a_tuple(self):
+        result = get_all_sensor_names()
+
+        assert isinstance(result, tuple)
+
+
+@pytest.mark.django_db
+class TestSensorlessRecipesExist:
+    def test_true_when_a_recipe_has_no_sensor(self):
+        FujifilmRecipeFactory()
+
+        assert sensorless_recipes_exist() is True
+
+    def test_false_when_every_recipe_has_a_sensor(self):
+        recipe = FujifilmRecipeFactory()
+        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV",))
+
+        assert sensorless_recipes_exist() is False
+
+    def test_false_when_no_recipes_exist(self):
+        assert sensorless_recipes_exist() is False
+
+    def test_true_when_only_some_recipes_lack_a_sensor(self):
+        with_sensor = FujifilmRecipeFactory(grain_roughness="Off")
+        set_recipe_sensors(recipe=with_sensor, sensor_names=("X-Trans IV",))
+        FujifilmRecipeFactory(grain_roughness="Strong")
+
+        assert sensorless_recipes_exist() is True
