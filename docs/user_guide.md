@@ -432,6 +432,12 @@ usually most of them; the reference recipe always stays, named or not. Your choi
 remembered, so it carries across the film-simulation graph, a recipe's own graph, and the
 links that open either of them (the **Graph** tab and a recipe's **View in graph** button).
 
+Below that switch is a **Sensor** filter: tick one or more sensors to build the graph from
+only the recipes used on those camera generations, plus a **Not assigned** option for recipes
+with no sensor set. The reference recipe always stays, whichever sensor you pick. This filter
+is shared with the gallery and the recipe catalog and is remembered the same way, so the same
+sensor selection follows you across all three and the links between them.
+
 Most connections are drawn as solid lines, each carrying a small number: how many settings
 differ between the two recipes it joins. A **dashed** line is a warning: it means the recipe
 could not be placed on an exact path from the reference, so adding up the numbers along its
@@ -487,7 +493,7 @@ described above. It works like the film simulation graph but with three differen
 
 Everything else works the same way: nodes radiate outward by how many settings differ, each
 node shows its closeness to the reference, the sidebar lists the recipes in the graph (with
-their closeness and the same Named recipes only switch), and clicking a node fills in the same
+their closeness and the same Named recipes only switch and Sensor filter), and clicking a node fills in the same
 panel with differences, path breakdown, image comparison, and the option to jump to that
 recipe's own graph.
 
