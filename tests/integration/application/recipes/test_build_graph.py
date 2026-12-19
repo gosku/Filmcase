@@ -6,7 +6,10 @@ from src.application.usecases.recipes.build_graph import (
     build_recipe_neighbourhood,
     build_recipe_network,
 )
+from src.domain.recipes.filter_queries import SENSOR_NONE_VALUE
 from src.domain.recipes.graph import RecipeTreeData
+from src.domain.recipes.operations import set_recipe_sensors
+from src.domain.recipes.queries import get_all_sensor_names
 from src.domain.recipes.similarity import compute_similarity
 from tests.factories import FujifilmRecipeFactory, ImageFactory
 
@@ -199,6 +202,107 @@ class TestBuildRecipeNetwork:
         edge = result.graph_data.edges[0]
         assert {edge.source, edge.target} == {r1.pk, r2.pk}
 
+    def test_available_sensors_lists_only_sensors_in_use(self):
+        recipe = FujifilmRecipeFactory(film_simulation="Provia")
+        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV",))
+
+        result = build_recipe_network(film_simulation="Provia")
+
+        assert result.available_sensors == get_all_sensor_names()
+        assert "X-Trans IV" in result.available_sensors
+        assert "X-Trans III" not in result.available_sensors
+
+    def test_selected_sensors_echoes_the_argument(self):
+        FujifilmRecipeFactory(film_simulation="Provia")
+
+        result = build_recipe_network(
+            film_simulation="Provia", sensor_values=["X-Trans IV"],
+        )
+
+        assert result.selected_sensors == ("X-Trans IV",)
+
+    def test_has_sensorless_recipes_true_when_a_recipe_lacks_a_sensor(self):
+        FujifilmRecipeFactory(film_simulation="Provia")
+
+        result = build_recipe_network(film_simulation="Provia")
+
+        assert result.has_sensorless_recipes is True
+
+    def test_has_sensorless_recipes_false_when_every_recipe_has_a_sensor(self):
+        recipe = FujifilmRecipeFactory(film_simulation="Provia")
+        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV",))
+
+        result = build_recipe_network(film_simulation="Provia")
+
+        assert result.has_sensorless_recipes is False
+
+    def test_sensor_filter_centers_a_recipe_matching_the_selection(self):
+        # The bug: with only X-Trans III selected, the busier X-Trans IV recipe
+        # must not become the root; the X-Trans III recipe is centred instead.
+        iv = FujifilmRecipeFactory(film_simulation="Provia", grain_roughness="Off")
+        set_recipe_sensors(recipe=iv, sensor_names=("X-Trans IV",))
+        ImageFactory.create_batch(5, fujifilm_recipe=iv)
+        iii = FujifilmRecipeFactory(film_simulation="Provia", grain_roughness="Strong")
+        set_recipe_sensors(recipe=iii, sensor_names=("X-Trans III",))
+
+        result = build_recipe_network(
+            film_simulation="Provia", sensor_values=["X-Trans III"],
+        )
+
+        assert result.graph_data.root_id == iii.pk
+
+    def test_sensor_filter_lists_only_film_sims_present_in_the_selection(self):
+        prov = FujifilmRecipeFactory(film_simulation="Provia")
+        set_recipe_sensors(recipe=prov, sensor_names=("X-Trans III",))
+        velv = FujifilmRecipeFactory(film_simulation="Velvia")
+        set_recipe_sensors(recipe=velv, sensor_names=("X-Trans IV",))
+
+        result = build_recipe_network(
+            film_simulation="Provia", sensor_values=["X-Trans III"],
+        )
+
+        assert "Provia" in result.film_simulations
+        assert "Velvia" not in result.film_simulations
+
+    def test_falls_back_to_first_film_sim_when_the_requested_one_is_filtered_out(self):
+        prov = FujifilmRecipeFactory(film_simulation="Provia")
+        set_recipe_sensors(recipe=prov, sensor_names=("X-Trans IV",))
+        acros = FujifilmRecipeFactory(film_simulation="Acros STD")
+        set_recipe_sensors(recipe=acros, sensor_names=("X-Trans III",))
+
+        # Provia has no X-Trans III recipe, so the graph falls back to Acros STD.
+        result = build_recipe_network(
+            film_simulation="Provia", sensor_values=["X-Trans III"],
+        )
+
+        assert result.active_film_simulation == "Acros STD"
+        assert result.graph_data.root_id == acros.pk
+
+    def test_empty_sensor_filter_includes_every_recipe(self):
+        with_iv = FujifilmRecipeFactory(film_simulation="Provia", grain_roughness="Off")
+        set_recipe_sensors(recipe=with_iv, sensor_names=("X-Trans IV",))
+        without = FujifilmRecipeFactory(film_simulation="Provia", grain_roughness="Strong")
+
+        result = build_recipe_network(film_simulation="Provia")
+
+        node_ids = {node.id for node in result.graph_data.nodes}
+        assert node_ids == {with_iv.pk, without.pk}
+
+    def test_sensor_filter_restricts_nodes_to_the_selected_sensor(self):
+        # The default (most-used) recipe matches the filter, so it is the root.
+        with_iv = FujifilmRecipeFactory(film_simulation="Provia", grain_roughness="Off")
+        set_recipe_sensors(recipe=with_iv, sensor_names=("X-Trans IV",))
+        ImageFactory.create_batch(3, fujifilm_recipe=with_iv)
+        with_iii = FujifilmRecipeFactory(film_simulation="Provia", grain_roughness="Strong")
+        set_recipe_sensors(recipe=with_iii, sensor_names=("X-Trans III",))
+
+        result = build_recipe_network(
+            film_simulation="Provia", sensor_values=["X-Trans IV"],
+        )
+
+        node_ids = {node.id for node in result.graph_data.nodes}
+        assert node_ids == {with_iv.pk}
+
 
 def _recipe(film_simulation="Provia", **kwargs):
     """Create a recipe with sequence-driven fields pinned so hamming distances
@@ -361,3 +465,63 @@ class TestBuildRecipeNeighbourhood:
                 total += distance_of[pk]
                 pk = parent_of[pk]
             assert total == node_distance[recipe.pk]
+
+    def test_available_sensors_lists_only_sensors_in_use(self):
+        root = _recipe()
+        set_recipe_sensors(recipe=root, sensor_names=("X-Trans IV",))
+
+        result = build_recipe_neighbourhood(root=root, min_similarity=0.0)
+
+        assert result.available_sensors == get_all_sensor_names()
+        assert "X-Trans IV" in result.available_sensors
+        assert "X-Trans III" not in result.available_sensors
+
+    def test_selected_sensors_echoes_the_argument(self):
+        root = _recipe()
+
+        result = build_recipe_neighbourhood(
+            root=root, min_similarity=0.0, sensor_values=["X-Trans IV"],
+        )
+
+        assert result.selected_sensors == ("X-Trans IV",)
+
+    def test_has_sensorless_recipes_true_when_a_recipe_lacks_a_sensor(self):
+        root = _recipe()  # no sensor assigned
+
+        result = build_recipe_neighbourhood(root=root, min_similarity=0.0)
+
+        assert result.has_sensorless_recipes is True
+
+    def test_has_sensorless_recipes_false_when_every_recipe_has_a_sensor(self):
+        root = _recipe()
+        set_recipe_sensors(recipe=root, sensor_names=("X-Trans IV",))
+
+        result = build_recipe_neighbourhood(root=root, min_similarity=0.0)
+
+        assert result.has_sensorless_recipes is False
+
+    def test_sensor_filter_restricts_neighbours_to_the_selected_sensor(self):
+        root = _recipe()
+        with_iv = _recipe(white_balance_red=1)
+        set_recipe_sensors(recipe=with_iv, sensor_names=("X-Trans IV",))
+        with_iii = _recipe(white_balance_red=2)
+        set_recipe_sensors(recipe=with_iii, sensor_names=("X-Trans III",))
+
+        result = build_recipe_neighbourhood(
+            root=root, min_similarity=0.0, sensor_values=["X-Trans IV"],
+        )
+
+        node_ids = {node.id for node in result.graph_data.nodes}
+        assert with_iv.pk in node_ids
+        assert with_iii.pk not in node_ids
+
+    def test_sensor_filter_keeps_the_root_even_when_it_lacks_the_sensor(self):
+        root = _recipe()
+        set_recipe_sensors(recipe=root, sensor_names=("X-Trans III",))
+
+        result = build_recipe_neighbourhood(
+            root=root, min_similarity=0.0, sensor_values=["X-Trans IV"],
+        )
+
+        assert result.graph_data.root_id == root.pk
+        assert root.pk in {node.id for node in result.graph_data.nodes}

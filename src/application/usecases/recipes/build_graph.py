@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import attrs
 
 from src.data import models
@@ -22,6 +24,9 @@ class RecipeNetworkResult:
     active_film_simulation: str
     named_only: bool
     recipes_by_similarity: tuple[recipe_graph.RecipeTreeNode, ...]
+    available_sensors: tuple[str, ...]
+    selected_sensors: tuple[str, ...]
+    has_sensorless_recipes: bool
 
 
 @attrs.frozen
@@ -31,6 +36,9 @@ class RecipeNeighbourhoodResult:
     min_similarity: float
     named_only: bool
     recipes_by_similarity: tuple[recipe_graph.RecipeTreeNode, ...]
+    available_sensors: tuple[str, ...]
+    selected_sensors: tuple[str, ...]
+    has_sensorless_recipes: bool
 
 
 def _by_similarity(
@@ -52,6 +60,7 @@ def build_recipe_network(
     *,
     film_simulation: str,
     named_only: bool = False,
+    sensor_values: Sequence[str] = (),
 ) -> RecipeNetworkResult:
     """
     Build a spanning tree of recipes for a single film simulation.
@@ -64,21 +73,50 @@ def build_recipe_network(
 
     When *named_only* is set, unnamed recipes are dropped before the tree is
     built, so it stays a connected spanning tree over the recipes that remain.
+
+    When *sensor_values* is non-empty, only recipes matching that sensor
+    selection are included; the selector's film simulations and the centred
+    (most-used) recipe are both restricted to that selection too, so the graph
+    never centres on a recipe the filter hides. When the requested film
+    simulation has no recipes under the filter, the first film simulation the
+    filter still offers is used instead. The list of sensors in use is always
+    returned as ``available_sensors`` so the caller can render the filter control.
     """
-    recipes = recipe_queries.get_recipes_by_film_simulation(film_simulation=film_simulation)
-    film_simulations = tuple(recipe_queries.get_film_simulations_with_multiple_recipes())
+    available_sensors = recipe_queries.get_all_sensor_names()
+    selected_sensors = tuple(sensor_values)
+    has_sensorless_recipes = recipe_queries.sensorless_recipes_exist()
+    film_simulations = tuple(
+        recipe_queries.get_film_simulations_with_multiple_recipes(sensor_values=sensor_values)
+    )
+    # A sensor filter can hide the requested film simulation entirely; fall back
+    # to the first one the filter still offers so the graph centres on a recipe
+    # that actually matches the selection rather than rendering empty.
+    active_film_simulation = film_simulation
+    if film_simulations and active_film_simulation not in film_simulations:
+        active_film_simulation = film_simulations[0]
+
+    recipes = recipe_queries.get_recipes_by_film_simulation(
+        film_simulation=active_film_simulation, sensor_values=sensor_values,
+    )
 
     if not recipes:
         return RecipeNetworkResult(
             graph_data=recipe_graph.RecipeTreeData(root_id=None, nodes=(), edges=()),
             film_simulations=film_simulations,
-            active_film_simulation=film_simulation,
+            active_film_simulation=active_film_simulation,
             named_only=named_only,
             recipes_by_similarity=(),
+            available_sensors=available_sensors,
+            selected_sensors=selected_sensors,
+            has_sensorless_recipes=has_sensorless_recipes,
         )
 
-    image_counts = recipe_queries.get_image_counts_for_film_simulation(film_simulation=film_simulation)
-    default_recipe = recipe_queries.get_default_recipe_for_film_simulation(film_simulation=film_simulation)
+    image_counts = recipe_queries.get_image_counts_for_film_simulation(
+        film_simulation=active_film_simulation
+    )
+    default_recipe = recipe_queries.get_default_recipe_for_film_simulation(
+        film_simulation=active_film_simulation, sensor_values=sensor_values,
+    )
     assert default_recipe is not None  # guaranteed: recipes is non-empty
 
     candidates = recipes
@@ -96,9 +134,12 @@ def build_recipe_network(
     return RecipeNetworkResult(
         graph_data=graph_data,
         film_simulations=film_simulations,
-        active_film_simulation=film_simulation,
+        active_film_simulation=active_film_simulation,
         named_only=named_only,
         recipes_by_similarity=_by_similarity(graph_data.nodes),
+        available_sensors=available_sensors,
+        selected_sensors=selected_sensors,
+        has_sensorless_recipes=has_sensorless_recipes,
     )
 
 
@@ -107,6 +148,7 @@ def build_recipe_neighbourhood(
     root: models.FujifilmRecipe,
     min_similarity: float,
     named_only: bool = False,
+    sensor_values: Sequence[str] = (),
 ) -> RecipeNeighbourhoodResult:
     """
     Build a spanning tree of the recipes most similar to *root*.
@@ -118,13 +160,21 @@ def build_recipe_neighbourhood(
 
     When *named_only* is set, unnamed recipes are dropped from the candidates.
     The root is always kept, named or not.
+
+    When *sensor_values* is non-empty, candidates are restricted to recipes
+    matching that sensor selection; the root is always kept regardless. The full
+    list of sensors is returned as ``available_sensors`` for the filter control.
     """
+    available_sensors = recipe_queries.get_all_sensor_names()
+    selected_sensors = tuple(sensor_values)
+    has_sensorless_recipes = recipe_queries.sensorless_recipes_exist()
     identity_weight, extras_weight = _similarity_weights()
     candidates = recipe_similarity.recipes_at_least_similar(
         reference=root,
         min_similarity=min_similarity,
         identity_weight=identity_weight,
         extras_weight=extras_weight,
+        sensor_values=sensor_values,
     )
     if named_only:
         candidates = recipe_graph.named_recipes(root=root, all_recipes=candidates)
@@ -147,4 +197,7 @@ def build_recipe_neighbourhood(
         min_similarity=min_similarity,
         named_only=named_only,
         recipes_by_similarity=_by_similarity(graph_data.nodes),
+        available_sensors=available_sensors,
+        selected_sensors=selected_sensors,
+        has_sensorless_recipes=has_sensorless_recipes,
     )
