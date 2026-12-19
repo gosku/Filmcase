@@ -6,6 +6,8 @@ import pytest
 
 from src.data import models
 from src.domain.recipes import similarity
+from src.domain.recipes.filter_queries import SENSOR_NONE_VALUE
+from src.domain.recipes.operations import set_recipe_sensors
 from tests.factories import FujifilmRecipeFactory
 
 
@@ -152,3 +154,38 @@ class TestRecipesAtLeastSimilar:
         kept = similarity.recipes_at_least_similar(reference=reference, min_similarity=0.0)
 
         assert {recipe.pk for recipe in kept} == {recipe.pk for recipe in others}
+
+    def test_empty_sensor_values_keeps_candidates_of_every_sensor(self) -> None:
+        reference = _recipe(film_simulation="Provia")
+        with_iv = _recipe(film_simulation="Provia", white_balance_red=1)
+        set_recipe_sensors(recipe=with_iv, sensor_names=("X-Trans IV",))
+        without = _recipe(film_simulation="Provia", white_balance_red=2)
+
+        kept = similarity.recipes_at_least_similar(reference=reference, min_similarity=0.0)
+
+        assert {recipe.pk for recipe in kept} == {with_iv.pk, without.pk}
+
+    def test_sensor_values_restrict_candidates_to_the_selected_sensor(self) -> None:
+        reference = _recipe(film_simulation="Provia")
+        with_iv = _recipe(film_simulation="Provia", white_balance_red=1)
+        set_recipe_sensors(recipe=with_iv, sensor_names=("X-Trans IV",))
+        with_iii = _recipe(film_simulation="Provia", white_balance_red=2)
+        set_recipe_sensors(recipe=with_iii, sensor_names=("X-Trans III",))
+
+        kept = similarity.recipes_at_least_similar(
+            reference=reference, min_similarity=0.0, sensor_values=["X-Trans IV"],
+        )
+
+        assert {recipe.pk for recipe in kept} == {with_iv.pk}
+
+    def test_none_sentinel_keeps_only_sensorless_candidates(self) -> None:
+        reference = _recipe(film_simulation="Provia")
+        with_iv = _recipe(film_simulation="Provia", white_balance_red=1)
+        set_recipe_sensors(recipe=with_iv, sensor_names=("X-Trans IV",))
+        without = _recipe(film_simulation="Provia", white_balance_red=2)
+
+        kept = similarity.recipes_at_least_similar(
+            reference=reference, min_similarity=0.0, sensor_values=[SENSOR_NONE_VALUE],
+        )
+
+        assert {recipe.pk for recipe in kept} == {without.pk}

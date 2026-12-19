@@ -21,7 +21,7 @@ import functools
 import math
 import operator
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -31,6 +31,7 @@ from django.db.models.expressions import Combinable, ExpressionWrapper
 from django.db.models.functions import Abs, Cast, Sqrt
 
 from src.data import models
+from src.domain.recipes import filter_queries
 from src.domain.recipes.constants import MONOCHROMATIC_FILM_SIMULATIONS
 
 if TYPE_CHECKING:
@@ -670,6 +671,7 @@ def recipes_at_least_similar(
     min_similarity: float,
     identity_weight: float = A,
     extras_weight: float = B,
+    sensor_values: Sequence[str] = (),
 ) -> list[models.FujifilmRecipe]:
     """
     Return every recipe (other than *reference*) whose similarity to *reference*
@@ -678,9 +680,16 @@ def recipes_at_least_similar(
     The filter runs in the database via `annotate_similarity`, so the whole
     collection is never pulled into Python. This is the graph neighbourhood's
     candidate cut, replacing the Hamming max-distance filter.
+
+    When *sensor_values* is non-empty, candidates are first restricted to recipes
+    matching that sensor selection (via `filter_recipes_by_sensors`, which honours
+    the "none" sentinel for sensorless recipes); an empty selection keeps all.
     """
+    base = models.FujifilmRecipe.objects.exclude(pk=reference.pk)
+    if sensor_values:
+        base = filter_queries.filter_recipes_by_sensors(base, sensor_values)
     queryset = annotate_similarity(
-        models.FujifilmRecipe.objects.exclude(pk=reference.pk),
+        base,
         reference=reference,
         identity_weight=identity_weight,
         extras_weight=extras_weight,
