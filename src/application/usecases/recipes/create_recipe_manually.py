@@ -31,13 +31,16 @@ def create_recipe_manually(*, data: recipe_dataclasses.FujifilmRecipeData) -> mo
     """
     Create a new recipe from manually entered data.
 
-    :raises InvalidRecipeDataError: If the data fails normalization or validation.
+    :raises InvalidRecipeDataError: If the data fails normalization or validation,
+        or names more than one sensor.
     :raises RecipeAlreadyExistsError: If a recipe with the same settings already exists.
     """
     try:
         recipe, created = recipe_operations.get_or_create_recipe_from_data(data=data)
     except recipe_validation.InvalidFujifilmRecipeData as exc:
         raise InvalidRecipeDataError(field=exc.field, value=exc.value)
+    except recipe_operations.MultipleSensorsNotAllowedError as exc:
+        raise InvalidRecipeDataError(field="sensors", value=exc.sensor_names)
 
     if not created:
         raise RecipeAlreadyExistsError(name=recipe.name)

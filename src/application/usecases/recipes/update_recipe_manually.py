@@ -48,7 +48,8 @@ def update_recipe_manually(
 
     :raises RecipeCannotBeEditedError: If settings fields changed but the recipe has associated Images.
     :raises RecipeAlreadyExistsError: If the new settings match an existing recipe.
-    :raises InvalidRecipeDataError: If the data fails normalization or validation.
+    :raises InvalidRecipeDataError: If the data fails normalization or validation,
+        or names more than one sensor.
     """
     try:
         recipe_operations.update_recipe(recipe=recipe, data=data)
@@ -62,4 +63,6 @@ def update_recipe_manually(
         raise RecipeAlreadyExistsError(recipe_id=exc.recipe_id)
     except recipe_validation.InvalidFujifilmRecipeData as exc:
         raise InvalidRecipeDataError(field=exc.field, value=exc.value)
+    except recipe_operations.MultipleSensorsNotAllowedError as exc:
+        raise InvalidRecipeDataError(field="sensors", value=exc.sensor_names)
     return recipe
