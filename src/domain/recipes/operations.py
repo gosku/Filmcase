@@ -246,6 +246,9 @@ def get_or_create_recipe_from_data(
     """
     data = recipe_normalization.normalize_recipe_data(data)
     recipe_validation.validate_recipe_data(data)
+    # Reject a multi-sensor set before any write, so the create path cannot
+    # leave a half-built recipe behind (ADR 025).
+    _ensure_at_most_one_sensor(data.sensors)
     signature = recipe_sensors.compute_sensor_signature(data.sensors)
     film_simulation = data.film_simulation
     dynamic_range = data.dynamic_range or ""
@@ -512,6 +515,21 @@ class MultipleSensorsNotAllowedError(Exception):
     sensor_names: tuple[str, ...]
 
 
+def _ensure_at_most_one_sensor(sensor_names: Iterable[str]) -> None:
+    """
+    Raise if *sensor_names* names more than one distinct sensor.
+
+    A recipe carries at most one sensor (ADR 025). Repeats of one name collapse
+    to that sensor and are allowed; two different names are not.
+
+    :raises MultipleSensorsNotAllowedError: If more than one distinct sensor is
+        named.
+    """
+    distinct = set(sensor_names)
+    if len(distinct) > 1:
+        raise MultipleSensorsNotAllowedError(sensor_names=tuple(sorted(distinct)))
+
+
 def set_recipe_sensors(
     *, recipe: models.FujifilmRecipe, sensor_names: Iterable[str]
 ) -> None:
@@ -538,8 +556,7 @@ def set_recipe_sensors(
     for name in sensor_names:
         if name not in resolved_names:
             raise UnknownSensorError(name=name)
-    if len(resolved_names) > 1:
-        raise MultipleSensorsNotAllowedError(sensor_names=tuple(sorted(resolved_names)))
+    _ensure_at_most_one_sensor(sensor_names)
     signature = recipe_sensors.compute_sensor_signature(sensor_names)
     with transaction.atomic(savepoint=False):
         recipe.set_sensor_signature(sensor_signature=signature)
@@ -634,6 +651,9 @@ def update_recipe(*, recipe: models.FujifilmRecipe, data: recipe_dataclasses.Fuj
         would duplicate an existing recipe.
     """
     data = recipe_normalization.normalize_recipe_data(data)
+    # A recipe carries at most one sensor (ADR 025). The edit path writes the
+    # sensor set directly, so the check lives here too, before any write.
+    _ensure_at_most_one_sensor(data.sensors)
     current_data = recipe_queries.recipe_from_db(recipe=recipe)
 
     settings_changing = any(

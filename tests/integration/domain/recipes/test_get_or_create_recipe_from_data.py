@@ -3,7 +3,10 @@ import pytest
 from src.data import models
 from src.domain.recipes import dataclasses as recipe_dataclasses
 from src.services import events
-from src.domain.recipes.operations import get_or_create_recipe_from_data
+from src.domain.recipes.operations import (
+    MultipleSensorsNotAllowedError,
+    get_or_create_recipe_from_data,
+)
 from src.domain.recipes.validation import InvalidFujifilmRecipeData
 
 
@@ -182,6 +185,15 @@ class TestGetOrCreateRecipeFromDataWithSensors:
 
         assert [s.name for s in recipe.sensors.all()] == ["X-Trans IV"]
         assert recipe.sensor_signature == "x-trans iv"
+
+    def test_rejects_more_than_one_sensor_without_creating_a_recipe(self) -> None:
+        with pytest.raises(MultipleSensorsNotAllowedError):
+            get_or_create_recipe_from_data(
+                data=_make_data(sensors=("X-Trans IV", "GFX"), white_balance_red=8099)
+            )
+
+        # The rejection happens before any write.
+        assert not models.FujifilmRecipe.objects.filter(white_balance_red=8099).exists()
 
     def test_same_settings_different_sensors_yield_distinct_recipes(self) -> None:
         first, created_first = get_or_create_recipe_from_data(
