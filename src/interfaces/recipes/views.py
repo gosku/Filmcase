@@ -1267,7 +1267,7 @@ class EditRecipe(generic.FormView):  # type: ignore[type-arg]
             "clarity": r.clarity,
             "monochromatic_color_warm_cool": r.monochromatic_color_warm_cool,
             "monochromatic_color_magenta_green": r.monochromatic_color_magenta_green,
-            "sensors": list(r.sensors.values_list("name", flat=True)),
+            "sensors": r.sensors.values_list("name", flat=True).first() or "",
             "description": r.description,
         }
 
@@ -1322,7 +1322,7 @@ class EditRecipe(generic.FormView):  # type: ignore[type-arg]
             color=_to_str(cd.get("color")),
             monochromatic_color_warm_cool=_to_str(cd.get("monochromatic_color_warm_cool")),
             monochromatic_color_magenta_green=_to_str(cd.get("monochromatic_color_magenta_green")),
-            sensors=tuple(cd.get("sensors") or ()),
+            sensors=(cd["sensors"],) if cd.get("sensors") else (),
             description=cd.get("description") or "",
         )
 
@@ -1394,7 +1394,7 @@ class CreateRecipeVersion(generic.FormView):  # type: ignore[type-arg]
             "clarity": r.clarity,
             "monochromatic_color_warm_cool": r.monochromatic_color_warm_cool,
             "monochromatic_color_magenta_green": r.monochromatic_color_magenta_green,
-            "sensors": list(r.sensors.values_list("name", flat=True)),
+            "sensors": r.sensors.values_list("name", flat=True).first() or "",
             "description": r.description,
         }
 
@@ -1435,7 +1435,7 @@ class CreateRecipeVersion(generic.FormView):  # type: ignore[type-arg]
             color=_to_str(cd.get("color")),
             monochromatic_color_warm_cool=_to_str(cd.get("monochromatic_color_warm_cool")),
             monochromatic_color_magenta_green=_to_str(cd.get("monochromatic_color_magenta_green")),
-            sensors=tuple(cd.get("sensors") or ()),
+            sensors=(cd["sensors"],) if cd.get("sensors") else (),
             description=cd.get("description") or "",
         )
 
@@ -1503,7 +1503,7 @@ class CreateRecipe(generic.FormView):  # type: ignore[type-arg]
             color=_to_str(cd.get("color")),
             monochromatic_color_warm_cool=_to_str(cd.get("monochromatic_color_warm_cool")),
             monochromatic_color_magenta_green=_to_str(cd.get("monochromatic_color_magenta_green")),
-            sensors=tuple(cd.get("sensors") or ()),
+            sensors=(cd["sensors"],) if cd.get("sensors") else (),
             description=cd.get("description") or "",
         )
 

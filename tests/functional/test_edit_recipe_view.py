@@ -277,7 +277,7 @@ def _field_row_is_disabled(soup: BeautifulSoup, label_text: str) -> bool | None:
 
 
 _SETTINGS_LABELS = ("Film Simulation", "Dynamic Range", "D-Range Priority", "Grain Roughness")
-_METADATA_LABELS = ("Name", "Compatible Sensors", "Description")
+_METADATA_LABELS = ("Name", "Sensor", "Description")
 
 
 @pytest.mark.django_db

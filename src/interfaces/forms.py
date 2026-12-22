@@ -24,6 +24,9 @@ _CFX_CHOICES = _choices(["Off", "Weak", "Strong"])
 _GRAIN_ROUGHNESS_CHOICES = _choices(["Off", "Weak", "Strong"])
 _GRAIN_SIZE_CHOICES = _choices(["Off", "Small", "Large"])
 _SENSOR_CHOICES = _choices(list(sensors_module.SENSOR_NAMES))
+# A recipe carries at most one sensor (ADR 025); the blank option is a recipe
+# with no sensor assigned.
+_SENSOR_CHOICES_SINGLE = [("", "Not assigned"), *_SENSOR_CHOICES]
 
 _HALF = Decimal("0.5")
 
@@ -103,10 +106,9 @@ class CreateRecipe(forms.Form):
             validators.MaxValueValidator(Decimal("9")),
         ],
     )
-    sensors = forms.MultipleChoiceField(
-        choices=_SENSOR_CHOICES,
+    sensors = forms.ChoiceField(
+        choices=_SENSOR_CHOICES_SINGLE,
         required=False,
-        widget=forms.CheckboxSelectMultiple,
     )
     description = forms.CharField(
         required=False,
