@@ -79,9 +79,9 @@ class TestGetDefaultRecipeForFilmSimulation:
 
         assert result.pk == iii.pk
 
-    def test_image_count_is_not_multiplied_by_matched_sensors(self):
+    def test_reports_the_true_image_count_under_a_sensor_filter(self):
         recipe = FujifilmRecipeFactory(film_simulation="Provia")
-        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans III", "X-Trans IV"))
+        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV",))
         ImageFactory.create_batch(3, fujifilm_recipe=recipe)
 
         result = get_default_recipe_for_film_simulation(
@@ -367,15 +367,19 @@ class TestGetAllSensorNames:
         r1 = FujifilmRecipeFactory(grain_roughness="Off")
         set_recipe_sensors(recipe=r1, sensor_names=("X-Trans IV",))
         r2 = FujifilmRecipeFactory(grain_roughness="Strong")
-        set_recipe_sensors(recipe=r2, sensor_names=("X-Trans IV", "X-Trans III"))
+        set_recipe_sensors(recipe=r2, sensor_names=("X-Trans III",))
+        r3 = FujifilmRecipeFactory(grain_roughness="Weak")
+        set_recipe_sensors(recipe=r3, sensor_names=("X-Trans IV",))
 
         result = get_all_sensor_names()
 
         assert result == ("X-Trans III", "X-Trans IV")
 
     def test_returns_names_sorted(self):
-        recipe = FujifilmRecipeFactory()
-        set_recipe_sensors(recipe=recipe, sensor_names=("X-Trans IV", "X-Trans III"))
+        iv = FujifilmRecipeFactory(grain_roughness="Off")
+        set_recipe_sensors(recipe=iv, sensor_names=("X-Trans IV",))
+        iii = FujifilmRecipeFactory(grain_roughness="Strong")
+        set_recipe_sensors(recipe=iii, sensor_names=("X-Trans III",))
 
         result = get_all_sensor_names()
 

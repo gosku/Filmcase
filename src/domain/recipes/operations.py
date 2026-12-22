@@ -499,11 +499,24 @@ class UnknownSensorError(Exception):
     name: str
 
 
+@attrs.frozen
+class MultipleSensorsNotAllowedError(Exception):
+    """
+    Raised when more than one sensor is assigned to a recipe.
+
+    A recipe carries at most one sensor (ADR 025): a look shared across sensors
+    is several recipes, not one, because identical dials behave differently
+    across sensor generations.
+    """
+
+    sensor_names: tuple[str, ...]
+
+
 def set_recipe_sensors(
     *, recipe: models.FujifilmRecipe, sensor_names: Iterable[str]
 ) -> None:
     """
-    Replace *recipe*'s sensor set and refresh its denormalised signature.
+    Replace *recipe*'s sensor set (zero or one sensor) and refresh its signature.
 
     Looks up each name in :class:`Sensor`, computes the canonical signature
     from the (deduplicated) set of resolved sensors, and writes both the M2M
@@ -515,6 +528,9 @@ def set_recipe_sensors(
     :raises UnknownSensorError: If any name doesn't correspond to a seeded
         sensor row. The lookup runs before the mutation, so a validation
         failure never leaves the recipe partially mutated.
+    :raises MultipleSensorsNotAllowedError: If more than one distinct sensor is
+        given. A recipe carries at most one sensor (ADR 025); the check runs
+        before the mutation, so it leaves the recipe unchanged.
     """
     sensor_names = tuple(sensor_names)
     sensor_queryset = models.Sensor.objects.filter(name__in=sensor_names)
@@ -522,6 +538,8 @@ def set_recipe_sensors(
     for name in sensor_names:
         if name not in resolved_names:
             raise UnknownSensorError(name=name)
+    if len(resolved_names) > 1:
+        raise MultipleSensorsNotAllowedError(sensor_names=tuple(sorted(resolved_names)))
     signature = recipe_sensors.compute_sensor_signature(sensor_names)
     with transaction.atomic(savepoint=False):
         recipe.set_sensor_signature(sensor_signature=signature)

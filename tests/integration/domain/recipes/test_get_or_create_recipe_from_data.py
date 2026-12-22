@@ -175,13 +175,13 @@ class TestGetOrCreateRecipeFromDataVersionLine:
 
 @pytest.mark.django_db
 class TestGetOrCreateRecipeFromDataWithSensors:
-    def test_attaches_sensors_to_new_recipe(self) -> None:
+    def test_attaches_the_sensor_to_a_new_recipe(self) -> None:
         recipe, _ = get_or_create_recipe_from_data(
-            data=_make_data(sensors=("X-Trans IV", "GFX"), white_balance_red=8001)
+            data=_make_data(sensors=("X-Trans IV",), white_balance_red=8001)
         )
 
-        assert sorted(s.name for s in recipe.sensors.all()) == ["GFX", "X-Trans IV"]
-        assert recipe.sensor_signature == "gfx,x-trans iv"
+        assert [s.name for s in recipe.sensors.all()] == ["X-Trans IV"]
+        assert recipe.sensor_signature == "x-trans iv"
 
     def test_same_settings_different_sensors_yield_distinct_recipes(self) -> None:
         first, created_first = get_or_create_recipe_from_data(
@@ -194,19 +194,18 @@ class TestGetOrCreateRecipeFromDataWithSensors:
         assert created_first and created_second
         assert first.pk != second.pk
 
-    def test_same_settings_same_sensors_dedup(self) -> None:
+    def test_same_settings_same_sensor_dedup(self) -> None:
         first, _ = get_or_create_recipe_from_data(
-            data=_make_data(sensors=("X-Trans IV", "GFX"), white_balance_red=8003)
+            data=_make_data(sensors=("X-Trans IV",), white_balance_red=8003)
         )
-        # Order-independent: GFX, X-Trans IV is the same set as X-Trans IV, GFX.
         second, created = get_or_create_recipe_from_data(
-            data=_make_data(sensors=("GFX", "X-Trans IV"), white_balance_red=8003)
+            data=_make_data(sensors=("X-Trans IV",), white_balance_red=8003)
         )
 
         assert not created
         assert first.pk == second.pk
-        # The M2M was attached only once -- two sensors, not four.
-        assert first.sensors.count() == 2
+        # The M2M was attached only once -- one sensor, not two.
+        assert first.sensors.count() == 1
 
     def test_empty_sensors_leaves_recipe_without_m2m_and_with_blank_signature(self) -> None:
         recipe, _ = get_or_create_recipe_from_data(
