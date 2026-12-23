@@ -8,6 +8,7 @@ from src.application.usecases.recipes.create_recipe_manually import (
     create_recipe_manually,
 )
 from src.domain.recipes import dataclasses as recipe_dataclasses
+from src.domain.recipes.operations import MultipleSensorsNotAllowedError
 from src.domain.recipes.validation import InvalidFujifilmRecipeData
 
 _OP = "src.application.usecases.recipes.create_recipe_manually.recipe_operations.get_or_create_recipe_from_data"
@@ -64,3 +65,11 @@ class TestCreateRecipeManually:
                 create_recipe_manually(data=_make_data())
         assert exc_info.value.field == "color"
         assert exc_info.value.value is None
+
+    def test_raises_invalid_recipe_data_when_operation_rejects_multiple_sensors(self) -> None:
+        error = MultipleSensorsNotAllowedError(sensor_names=("GFX", "X-Trans IV"))
+        with patch(_OP, side_effect=error):
+            with pytest.raises(InvalidRecipeDataError) as exc_info:
+                create_recipe_manually(data=_make_data())
+        assert exc_info.value.field == "sensors"
+        assert exc_info.value.value == ("GFX", "X-Trans IV")

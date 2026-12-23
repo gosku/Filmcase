@@ -76,3 +76,14 @@ class TestUpdateRecipeManually:
                 update_recipe_manually(recipe=recipe, data=_make_data())
         assert exc_info.value.field == "color"
         assert exc_info.value.value is None
+
+    def test_raises_invalid_recipe_data_when_operation_rejects_multiple_sensors(self) -> None:
+        recipe = MagicMock()
+        error = recipe_operations.MultipleSensorsNotAllowedError(
+            sensor_names=("GFX", "X-Trans IV")
+        )
+        with patch(_OP, side_effect=error):
+            with pytest.raises(InvalidRecipeDataError) as exc_info:
+                update_recipe_manually(recipe=recipe, data=_make_data())
+        assert exc_info.value.field == "sensors"
+        assert exc_info.value.value == ("GFX", "X-Trans IV")

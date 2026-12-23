@@ -246,6 +246,9 @@ def get_or_create_recipe_from_data(
     """
     data = recipe_normalization.normalize_recipe_data(data)
     recipe_validation.validate_recipe_data(data)
+    # Reject a multi-sensor set before any write, so the create path cannot
+    # leave a half-built recipe behind (ADR 025).
+    _ensure_at_most_one_sensor(data.sensors)
     signature = recipe_sensors.compute_sensor_signature(data.sensors)
     film_simulation = data.film_simulation
     dynamic_range = data.dynamic_range or ""
@@ -499,11 +502,39 @@ class UnknownSensorError(Exception):
     name: str
 
 
+@attrs.frozen
+class MultipleSensorsNotAllowedError(Exception):
+    """
+    Raised when more than one sensor is assigned to a recipe.
+
+    A recipe carries at most one sensor (ADR 025): a look shared across sensors
+    is several recipes, not one, because identical dials behave differently
+    across sensor generations.
+    """
+
+    sensor_names: tuple[str, ...]
+
+
+def _ensure_at_most_one_sensor(sensor_names: Iterable[str]) -> None:
+    """
+    Raise if *sensor_names* names more than one distinct sensor.
+
+    A recipe carries at most one sensor (ADR 025). Repeats of one name collapse
+    to that sensor and are allowed; two different names are not.
+
+    :raises MultipleSensorsNotAllowedError: If more than one distinct sensor is
+        named.
+    """
+    distinct = set(sensor_names)
+    if len(distinct) > 1:
+        raise MultipleSensorsNotAllowedError(sensor_names=tuple(sorted(distinct)))
+
+
 def set_recipe_sensors(
     *, recipe: models.FujifilmRecipe, sensor_names: Iterable[str]
 ) -> None:
     """
-    Replace *recipe*'s sensor set and refresh its denormalised signature.
+    Replace *recipe*'s sensor set (zero or one sensor) and refresh its signature.
 
     Looks up each name in :class:`Sensor`, computes the canonical signature
     from the (deduplicated) set of resolved sensors, and writes both the M2M
@@ -515,6 +546,9 @@ def set_recipe_sensors(
     :raises UnknownSensorError: If any name doesn't correspond to a seeded
         sensor row. The lookup runs before the mutation, so a validation
         failure never leaves the recipe partially mutated.
+    :raises MultipleSensorsNotAllowedError: If more than one distinct sensor is
+        given. A recipe carries at most one sensor (ADR 025); the check runs
+        before the mutation, so it leaves the recipe unchanged.
     """
     sensor_names = tuple(sensor_names)
     sensor_queryset = models.Sensor.objects.filter(name__in=sensor_names)
@@ -522,6 +556,7 @@ def set_recipe_sensors(
     for name in sensor_names:
         if name not in resolved_names:
             raise UnknownSensorError(name=name)
+    _ensure_at_most_one_sensor(sensor_names)
     signature = recipe_sensors.compute_sensor_signature(sensor_names)
     with transaction.atomic(savepoint=False):
         recipe.set_sensor_signature(sensor_signature=signature)
@@ -616,6 +651,9 @@ def update_recipe(*, recipe: models.FujifilmRecipe, data: recipe_dataclasses.Fuj
         would duplicate an existing recipe.
     """
     data = recipe_normalization.normalize_recipe_data(data)
+    # A recipe carries at most one sensor (ADR 025). The edit path writes the
+    # sensor set directly, so the check lives here too, before any write.
+    _ensure_at_most_one_sensor(data.sensors)
     current_data = recipe_queries.recipe_from_db(recipe=recipe)
 
     settings_changing = any(

@@ -158,16 +158,29 @@ class TestUpdateRecipeEventPublishing:
 
 @pytest.mark.django_db
 class TestUpdateRecipeSensors:
-    def test_attaches_new_sensor_set(self) -> None:
+    def test_attaches_a_sensor(self) -> None:
         recipe = FujifilmRecipeFactory(white_balance_red=7001)
 
         operations.update_recipe(
-            recipe=recipe, data=_make_data(white_balance_red=7001, sensors=("X-Trans IV", "GFX"))
+            recipe=recipe, data=_make_data(white_balance_red=7001, sensors=("X-Trans IV",))
         )
 
         recipe.refresh_from_db()
-        assert sorted(s.name for s in recipe.sensors.all()) == ["GFX", "X-Trans IV"]
-        assert recipe.sensor_signature == "gfx,x-trans iv"
+        assert [s.name for s in recipe.sensors.all()] == ["X-Trans IV"]
+        assert recipe.sensor_signature == "x-trans iv"
+
+    def test_rejects_more_than_one_sensor_without_writing(self) -> None:
+        recipe = FujifilmRecipeFactory(white_balance_red=7006)
+
+        with pytest.raises(operations.MultipleSensorsNotAllowedError):
+            operations.update_recipe(
+                recipe=recipe,
+                data=_make_data(white_balance_red=7006, sensors=("X-Trans IV", "GFX")),
+            )
+
+        recipe.refresh_from_db()
+        assert list(recipe.sensors.all()) == []
+        assert recipe.sensor_signature == ""
 
     def test_replaces_existing_sensor_set(self) -> None:
         recipe = FujifilmRecipeFactory(white_balance_red=7002)

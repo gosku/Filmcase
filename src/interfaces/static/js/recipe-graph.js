@@ -654,8 +654,21 @@ window.RecipeGraph = (function () {
       sidebarBody.addEventListener("change", function (event) {
         if (event.target.id === "named-only-toggle" && config.onNamedOnlyChanged) {
           config.onNamedOnlyChanged(event.target.checked);
+          return;
+        }
+        if (event.target.classList.contains("graph-sensor-filter__input") && config.onSensorFilterChanged) {
+          config.onSensorFilterChanged(getSelectedSensors());
         }
       });
+    }
+
+    /** Collect the values of the currently-checked sensor-filter checkboxes. */
+    function getSelectedSensors() {
+      if (!sidebarBody) {
+        return [];
+      }
+      var checked = sidebarBody.querySelectorAll(".graph-sensor-filter__input:checked");
+      return Array.prototype.map.call(checked, function (input) { return input.value; });
     }
 
     /* --- Selection --- */

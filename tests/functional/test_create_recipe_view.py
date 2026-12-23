@@ -218,16 +218,16 @@ class TestCreateRecipeViewSubmission:
 
 @pytest.mark.django_db
 class TestCreateRecipeViewWithSensorsAndDescription:
-    def test_post_with_sensors_attaches_them_to_the_recipe(self, client) -> None:
-        data = _valid_data(name="With Sensors")
-        # Django test client serialises lists as repeated keys, matching the
-        # browser's encoding of <input type="checkbox" name="sensors" ...>.
-        data["sensors"] = ["X-Trans IV", "GFX"]
+    def test_post_with_a_sensor_attaches_it_to_the_recipe(self, client) -> None:
+        data = _valid_data(name="With Sensor")
+        # A recipe carries at most one sensor (ADR 025): the field is a single
+        # <select>, so the submitted value is one name.
+        data["sensors"] = "X-Trans IV"
 
         client.post(_URL, data)
 
-        recipe = models.FujifilmRecipe.objects.get(name="With Sensors")
-        assert sorted(s.name for s in recipe.sensors.all()) == ["GFX", "X-Trans IV"]
+        recipe = models.FujifilmRecipe.objects.get(name="With Sensor")
+        assert [s.name for s in recipe.sensors.all()] == ["X-Trans IV"]
 
     def test_post_with_description_writes_it_to_the_recipe(self, client) -> None:
         data = _valid_data(name="With Notes", description="Recipe notes here.")
@@ -249,7 +249,7 @@ class TestCreateRecipeViewWithSensorsAndDescription:
 
     def test_post_rejects_unknown_sensor_name(self, client) -> None:
         data = _valid_data(name="Bad Sensor")
-        data["sensors"] = ["Imaginary Sensor"]
+        data["sensors"] = "Imaginary Sensor"
 
         response = client.post(_URL, data)
 
