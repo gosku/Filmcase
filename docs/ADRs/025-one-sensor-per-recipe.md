@@ -30,18 +30,12 @@ its signature is always a single name, which can never equal a comma-joined sign
 a recipe's only match carries a mixed signature, the lookup misses it and the import creates
 a brand new uni-sensor recipe for a look that already exists.
 
-Reproduced against the live catalogue. Recipe 276 'Classic Chrome' carries the signature
-`x-trans iii,x-trans iv` and holds 183 images, every one of them from an X-S10 (`X-Trans IV`):
-
-```
-recipe 276 'Classic Chrome'  sig='x-trans iii,x-trans iv'  images=183
-  images by camera_model:  'X-S10' -> 'X-Trans IV'  n=183
-```
-
-The next X-Trans IV image with these exact settings computes signature `x-trans iv`, fails
-to match recipe 276, and makes a second 'Classic Chrome'. The catalogue grows a duplicate on
-every such import, and the two recipes split the sample images that belong together. The
-`X-Trans III` half of recipe 276 is phantom: it is in the signature, but no image backs it.
+Consider a recipe whose signature is `x-trans iii,x-trans iv` but whose images all come from
+`X-Trans IV` bodies. The next `X-Trans IV` image with these exact settings computes signature
+`x-trans iv`, fails to match the mixed-signature recipe, and makes a second recipe with the
+same name. The catalogue grows a duplicate on every such import, and the two recipes split
+the sample images that belong together. The `X-Trans III` half of the original is phantom: it
+is in the signature, but no image backs it.
 
 The mixed signature is also a modelling error in its own right. A recipe is one camera
 setting; "the same look on two sensors" is two recipes, because the white-balance and tone
@@ -88,7 +82,7 @@ For each recipe whose signature holds more than one sensor:
 
 ### Create one recipe per attached sensor, even an empty one
 
-A sensor attached with no backing images (the phantom `X-Trans III` on recipe 276) still
+A sensor attached with no backing images (the phantom `X-Trans III` half above) still
 yields a recipe. The attachment is a deliberate statement that the look exists for that
 sensor, and splitting it out keeps that statement rather than guessing it was a mistake. The
 empty recipe simply has no sample images until one is imported, at which point import now
@@ -130,12 +124,12 @@ at the mutator is the one barrier every writer goes through.
 
 ```mermaid
 flowchart TD
-    R["Recipe 'Classic Chrome'<br/>signature 'x-trans iii,x-trans iv'<br/>183 images"]
-    I["New image from X-S10<br/>(X-Trans IV), identical settings"]
+    R["Recipe<br/>signature 'x-trans iii,x-trans iv'<br/>images from X-Trans IV bodies"]
+    I["New image from an<br/>X-Trans IV body, identical settings"]
     I --> S["Import computes<br/>signature 'x-trans iv'"]
     S --> Q{"A recipe with signature<br/>'x-trans iv' and these settings?"}
     R -.->|"mixed signature,<br/>never equals a single name"| Q
-    Q -->|no match| N["Create a NEW uni-sensor recipe<br/>'Classic Chrome' (x-trans iv)"]
+    Q -->|no match| N["Create a NEW uni-sensor recipe<br/>(x-trans iv)"]
     N --> D["Duplicate: two recipes for<br/>one X-Trans IV look"]
 ```
 
@@ -143,9 +137,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    R["'Classic Chrome'<br/>signature 'x-trans iii,x-trans iv'<br/>183 images (all X-S10 / X-Trans IV)"]
-    R -->|"split per sensor (migration 0044)"| A["'Classic Chrome' (x-trans iii)<br/>0 images"]
-    R -->|"images routed by camera sensor"| B["'Classic Chrome' (x-trans iv)<br/>183 images + cover + version line"]
+    R["Recipe<br/>signature 'x-trans iii,x-trans iv'<br/>images all from X-Trans IV bodies"]
+    R -->|"split per sensor (migration 0044)"| A["Recipe (x-trans iii)<br/>no images"]
+    R -->|"images routed by camera sensor"| B["Recipe (x-trans iv)<br/>images + cover + version line"]
     R --> X["Original multi-sensor<br/>recipe deleted"]
     F["Future X-Trans IV import<br/>signature 'x-trans iv'"] -->|now matches| B
 ```
