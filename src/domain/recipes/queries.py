@@ -479,6 +479,53 @@ class RecipePropertyView:
     changed_count: int
 
 
+# The sensor is shown as a row in this group. It is not a RECIPE_FIELDS entry
+# (it is an M2M / denormalised signature, not a plain recipe column), so it is
+# built on its own rather than through the field loop and never appears in
+# PROPERTY_GROUPS.
+_SENSOR_GROUP_LABEL = "Basic"
+_SENSOR_ROW_KEY = "sensor"
+_SENSOR_ROW_LABEL = "Sensor"
+
+
+def _sensor_display_value(recipe: models.FujifilmRecipe) -> str:
+    """Return *recipe*'s sensor name, or the "not assigned" label when it has none."""
+    sensor = recipe.sensors.first()
+    return sensor.name if sensor is not None else filter_queries.SENSOR_NONE_LABEL
+
+
+def _sensor_row(
+    *,
+    reference: models.FujifilmRecipe,
+    compared: models.FujifilmRecipe | None,
+) -> PropertyRow | None:
+    """
+    Build the Sensor row, or None when no recipe involved has a sensor.
+
+    The row is marked changed only when both recipes have an assigned sensor and
+    the two differ, matching the similarity metric's penalty condition (ADR 026):
+    an unassigned sensor is a wildcard, so it never reads as a difference even
+    though both values are still displayed.
+    """
+    reference_assigned = bool(reference.sensor_signature)
+    compared_assigned = compared is not None and bool(compared.sensor_signature)
+    if not reference_assigned and not compared_assigned:
+        return None
+    changed = (
+        compared is not None
+        and reference_assigned
+        and compared_assigned
+        and reference.sensor_signature != compared.sensor_signature
+    )
+    return PropertyRow(
+        key=_SENSOR_ROW_KEY,
+        label=_SENSOR_ROW_LABEL,
+        reference_value=_sensor_display_value(reference),
+        compared_value=_sensor_display_value(compared) if compared is not None else None,
+        changed=changed,
+    )
+
+
 def _build_property_view(
     *,
     reference: models.FujifilmRecipe,
@@ -521,6 +568,13 @@ def _build_property_view(
                 ),
                 changed=changed,
             ))
+
+        if label == _SENSOR_GROUP_LABEL:
+            sensor_row = _sensor_row(reference=reference, compared=compared)
+            if sensor_row is not None:
+                rows.append(sensor_row)
+                if sensor_row.changed:
+                    changed_count += 1
 
         if rows:
             groups.append(PropertyGroup(label=label, rows=tuple(rows)))
