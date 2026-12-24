@@ -1,6 +1,7 @@
 import pytest
 from bs4 import BeautifulSoup
 
+from src.domain.recipes.operations import set_recipe_sensors
 from tests.factories import FujifilmRecipeFactory, ImageFactory
 
 _URL = "/recipes/graph/comparison/"
@@ -326,3 +327,40 @@ class TestComparisonPanelSimilarityInfo:
         response = _get(client, reference)
 
         assert self._popover(response) is None
+
+
+@pytest.mark.django_db
+class TestComparisonPanelSensorRow:
+    def test_the_sensor_is_shown_as_a_row(self, client):
+        reference = _recipe(name="Root")
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        compared = _recipe(name="Other", grain_roughness="Strong")
+        set_recipe_sensors(recipe=compared, sensor_names=["X-Trans V"])
+
+        response = _get(client, reference, compared)
+
+        assert "Sensor" in _row_labels(response, "graph-panel__row")
+        assert "X-Trans V" in response.content.decode()
+
+    def test_a_sensor_only_difference_is_shown_as_a_change(self, client):
+        reference = _recipe(name="Root")
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        compared = _recipe(name="Other")
+        set_recipe_sensors(recipe=compared, sensor_names=["X-Trans IV"])
+
+        response = _get(client, reference, compared)
+
+        row = next(r for r in _changed_rows(response) if "Sensor" in r.get_text())
+        assert row.find(class_="graph-panel__from").get_text(strip=True) == "X-Trans V"
+        assert row.find(class_="graph-panel__to").get_text(strip=True) == "X-Trans IV"
+
+    def test_the_sensor_row_references_the_sensor_icon(self, client):
+        reference = _recipe(name="Root")
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        compared = _recipe(name="Other")
+        set_recipe_sensors(recipe=compared, sensor_names=["X-Trans IV"])
+
+        response = _get(client, reference, compared)
+
+        row = next(r for r in _changed_rows(response) if "Sensor" in r.get_text())
+        assert row.find("use")["href"] == "#prop-sensor"

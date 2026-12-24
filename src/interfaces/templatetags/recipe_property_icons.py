@@ -26,6 +26,8 @@ _ICON_BY_FIELD: dict[str, str] = {
     # The design has no monochrome glyphs, so reuse the nearest ones.
     "monochromatic_color_warm_cool": "prop-color",
     "monochromatic_color_magenta_green": "prop-wb-shift",
+    # Sensor is not a recipe field but is shown as a row in the comparison panel.
+    "sensor": "prop-sensor",
 }
 
 _FALLBACK_ICON = "prop-grain-size"
