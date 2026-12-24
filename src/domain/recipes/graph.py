@@ -9,6 +9,14 @@ from src.domain.recipes import similarity as recipe_similarity
 
 # Recipe fields compared when computing Hamming distance between two recipes.
 # Each field counts as one unit of distance when its value differs.
+#
+# sensor_signature is included (ADR 026) so two recipes that share every setting
+# but are built for different sensors are one unit apart instead of coinciding at
+# distance 0 and rendering on top of each other. It is compared as a plain value,
+# NOT with the similarity metric's wildcard rule: an empty signature differs from
+# an assigned one here. That keeps the distance a true metric (the spanning tree
+# relies on the triangle inequality) and guarantees two distinct recipes, which
+# always differ in either a setting or the signature, never land at distance 0.
 _RECIPE_GRAPH_FIELDS: tuple[str, ...] = (
     "film_simulation",
     "dynamic_range",
@@ -28,6 +36,7 @@ _RECIPE_GRAPH_FIELDS: tuple[str, ...] = (
     "clarity",
     "monochromatic_color_warm_cool",
     "monochromatic_color_magenta_green",
+    "sensor_signature",
 )
 
 # Two recipes differing in every compared field are this far apart. Used as a

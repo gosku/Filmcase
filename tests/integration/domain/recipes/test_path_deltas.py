@@ -1,5 +1,6 @@
 import pytest
 
+from src.domain.recipes.operations import set_recipe_sensors
 from src.domain.recipes.queries import FieldValue, PathDeltaResult, get_path_deltas
 from tests.factories import FujifilmRecipeFactory
 
@@ -238,3 +239,45 @@ class TestGetPathDeltasDecimalFields:
 
         root_field_names = {f.field for f in result.path_nodes[0].changed_fields}
         assert "Highlight" not in root_field_names
+
+
+@pytest.mark.django_db
+class TestGetPathDeltasSensor:
+    def test_root_node_includes_the_sensor_when_assigned(self):
+        root = FujifilmRecipeFactory(white_balance_red=0, white_balance_blue=0)
+        set_recipe_sensors(recipe=root, sensor_names=["X-Trans V"])
+
+        result = get_path_deltas(path_ids=[root.pk])
+
+        sensor_field = next(f for f in result.path_nodes[0].changed_fields if f.field == "Sensor")
+        assert sensor_field.value == "X-Trans V"
+
+    def test_unassigned_root_has_no_sensor_field(self):
+        root = FujifilmRecipeFactory(white_balance_red=0, white_balance_blue=0)
+
+        result = get_path_deltas(path_ids=[root.pk])
+
+        assert "Sensor" not in {f.field for f in result.path_nodes[0].changed_fields}
+
+    def test_a_sensor_only_hop_lists_the_sensor_change(self):
+        root = FujifilmRecipeFactory(film_simulation="Provia", white_balance_red=0, white_balance_blue=0)
+        set_recipe_sensors(recipe=root, sensor_names=["X-Trans V"])
+        clicked = FujifilmRecipeFactory(film_simulation="Provia", white_balance_red=0, white_balance_blue=0)
+        set_recipe_sensors(recipe=clicked, sensor_names=["X-Trans IV"])
+
+        result = get_path_deltas(path_ids=[root.pk, clicked.pk])
+
+        clicked_changes = {f.field: f for f in result.path_nodes[1].changed_fields}
+        assert set(clicked_changes) == {"Sensor"}
+        assert clicked_changes["Sensor"].before == "X-Trans V"
+        assert clicked_changes["Sensor"].value == "X-Trans IV"
+
+    def test_root_diffs_includes_a_sensor_only_difference(self):
+        root = FujifilmRecipeFactory(film_simulation="Provia", white_balance_red=0, white_balance_blue=0)
+        set_recipe_sensors(recipe=root, sensor_names=["X-Trans V"])
+        clicked = FujifilmRecipeFactory(film_simulation="Provia", white_balance_red=0, white_balance_blue=0)
+        set_recipe_sensors(recipe=clicked, sensor_names=["X-Trans IV"])
+
+        result = get_path_deltas(path_ids=[root.pk, clicked.pk])
+
+        assert "Sensor" in {f.field for f in result.root_diffs}

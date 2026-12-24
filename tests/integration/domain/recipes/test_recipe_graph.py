@@ -8,6 +8,7 @@ from src.domain.recipes.graph import (
     hamming_distance,
     named_recipes,
 )
+from src.domain.recipes.operations import set_recipe_sensors
 from src.domain.recipes.similarity import closeness_label, compute_similarity
 from tests.factories import FujifilmRecipeFactory
 
@@ -73,6 +74,36 @@ class TestHammingDistance:
         base = FujifilmRecipeFactory(white_balance_red=0, white_balance_blue=0)
         other = FujifilmRecipeFactory(white_balance_red=2, white_balance_blue=-3)
         assert hamming_distance(a=base, b=other) == 2
+
+    def test_a_different_sensor_adds_one_unit(self):
+        # The screenshot case: identical look, different sensor, must not be 0.
+        base = _recipe(film_simulation="Provia")
+        set_recipe_sensors(recipe=base, sensor_names=["X-Trans V"])
+        other = _recipe(film_simulation="Provia")
+        set_recipe_sensors(recipe=other, sensor_names=["X-Trans IV"])
+        assert hamming_distance(a=base, b=other) == 1
+
+    def test_the_same_sensor_adds_no_unit(self):
+        base = _recipe(film_simulation="Provia")
+        set_recipe_sensors(recipe=base, sensor_names=["X-Trans V"])
+        other = _recipe(film_simulation="Velvia")
+        set_recipe_sensors(recipe=other, sensor_names=["X-Trans V"])
+        # Only the film simulation differs; the shared sensor adds nothing.
+        assert hamming_distance(a=base, b=other) == 1
+
+    def test_an_assigned_sensor_differs_from_an_unassigned_one(self):
+        # Unlike the similarity metric, the topology does not treat an empty
+        # signature as a wildcard: distinct recipes must never coincide.
+        base = _recipe(film_simulation="Provia")
+        set_recipe_sensors(recipe=base, sensor_names=["X-Trans V"])
+        other = _recipe(film_simulation="Provia")  # no sensor
+        assert hamming_distance(a=base, b=other) == 1
+
+    def test_two_unassigned_recipes_are_not_separated_by_sensor(self):
+        base = _recipe(film_simulation="Provia")
+        other = _recipe(film_simulation="Velvia")
+        # Both unassigned, so only the film simulation differs.
+        assert hamming_distance(a=base, b=other) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -186,6 +217,19 @@ class TestBuildRecipeTreeNodes:
         other = _recipe(grain_roughness="Strong")
         graph = build_recipe_tree(root=root, candidates=[root, other], image_counts={})
         node = next(n for n in graph.nodes if n.id == other.pk)
+        assert node.distance == 1
+
+    def test_a_sensor_only_twin_is_separated_from_the_root(self):
+        # The reported bug: an identical recipe on another sensor sat on top of
+        # the root at distance 0. It must now sit one ring out.
+        root = _recipe(film_simulation="Provia")
+        set_recipe_sensors(recipe=root, sensor_names=["X-Trans V"])
+        twin = _recipe(film_simulation="Provia")
+        set_recipe_sensors(recipe=twin, sensor_names=["X-Trans IV"])
+
+        graph = build_recipe_tree(root=root, candidates=[root, twin], image_counts={})
+
+        node = next(n for n in graph.nodes if n.id == twin.pk)
         assert node.distance == 1
 
     def test_node_distance_equals_hamming_distance_from_root(self):

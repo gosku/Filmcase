@@ -408,6 +408,9 @@ def _recipe_all_fields(recipe: models.FujifilmRecipe) -> tuple[FieldValue, ...]:
         value = _field_display_value(field, getattr(recipe, field))
         if value is not None:
             result.append(FieldValue(field=_FIELD_LABELS[field], value=value))
+    # The sensor is not a RECIPE_FIELDS column; shown only when assigned.
+    if recipe.sensor_signature:
+        result.append(FieldValue(field=_SENSOR_ROW_LABEL, value=_sensor_display_value(recipe)))
     return tuple(result)
 
 
@@ -428,6 +431,14 @@ def _recipe_diff_fields(
                 value=after if after is not None else EMPTY_VALUE,
                 before=before if before is not None else EMPTY_VALUE,
             ))
+    # The sensor drives graph distance (ADR 026), so a sensor-only hop is a real
+    # edge; surface it here too rather than showing a hop with no listed change.
+    if a.sensor_signature != b.sensor_signature:
+        result.append(FieldValue(
+            field=_SENSOR_ROW_LABEL,
+            value=_sensor_display_value(b),
+            before=_sensor_display_value(a),
+        ))
     return tuple(result)
 
 
