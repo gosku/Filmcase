@@ -285,8 +285,10 @@ collection. The collections section only appears when the recipe is in at least 
 Below those is a **Related recipes** section: the most similar named recipes to the one you are
 viewing, most similar first, shown as cards with a few of the recipe's photos, its film
 simulation, and how close a match it is — both a percentage and a plain-language label such as
-"Very close". Similarity is based on how close the two recipes' settings are, so these are the
-nearest looks in your library; click one to jump straight to it. Other versions of the recipe
+"Very close". Similarity is based on how close the two recipes' settings are and whether they
+are for the same sensor, so an identical look built for a different sensor reads as very close
+rather than a perfect match; these are the nearest looks in your library; click one to jump
+straight to it. Other versions of the recipe
 you are viewing are left out, since the version history already links those, and any other
 recipe that has versions appears only once, as its closest version, so the list stays varied.
 The section is hidden when there are no named recipes to relate to.
@@ -418,7 +420,9 @@ The graph picks the recipe you have shot with the most for that film simulation 
 **reference node** and places it at the centre. All other recipes radiate outward by how many
 settings differ from the reference: the further a recipe sits from the centre, the more
 settings differ. Recipes that are one or two changes away cluster close in; recipes with many
-differences sit further out. Each node also shows its overall **closeness** to the reference as
+differences sit further out. The sensor a recipe is for counts as one of those differences, so
+an identical look built for a different sensor sits one step out rather than on top of the
+reference. Each node also shows its overall **closeness** to the reference as
 a percentage inside the circle, a quick read on how alike the two look overall, which weighs how
 much each setting differs and how much it matters rather than just counting the differences.
 
@@ -458,7 +462,9 @@ Clicking any node fills that panel in with a comparison. The panel shows:
 - **Every setting, with the changed ones highlighted.** A changed row shows both values
   inline, reference first and the compared recipe's value after the arrow. Unchanged rows
   stay in place but recede, so you can see the whole recipe and the differences at once.
-  An **All properties / Only changes** switch narrows the list to just what differs.
+  An **All properties / Only changes** switch narrows the list to just what differs. The
+  sensor each recipe is for is shown as a row too, flagged as a change when the two recipes
+  name different sensors.
 - **Differences broken down by path** — if the selected recipe sits further out and there
   are intermediate recipes between it and the reference, the panel breaks the changes
   down hop by hop as a timeline, showing which settings shifted at each step along the

@@ -1,5 +1,6 @@
 import pytest
 
+from src.domain.recipes.operations import set_recipe_sensors
 from src.domain.recipes.queries import (
     PROPERTY_GROUPS,
     RECIPE_FIELDS,
@@ -219,3 +220,63 @@ class TestGetRecipePropertyComparison:
         assert row.changed is True
         assert row.reference_value == "+2"
         assert row.compared_value  # a placeholder, not an empty string
+
+
+# ---------------------------------------------------------------------------
+# Sensor row (ADR 026)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.django_db
+class TestSensorRow:
+    def test_assigned_recipe_shows_a_sensor_row_in_the_basic_group(self):
+        reference = _recipe()
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+
+        view = get_recipe_properties(recipe=reference)
+
+        row = _row(view, "sensor")
+        assert row.label == "Sensor"
+        assert row.reference_value == "X-Trans V"
+        basic = next(g for g in view.groups if g.label == "Basic")
+        assert row in basic.rows
+
+    def test_unassigned_recipe_has_no_sensor_row(self):
+        view = get_recipe_properties(recipe=_recipe())
+
+        assert "sensor" not in {row.key for row in _rows(view)}
+
+    def test_differing_sensors_are_flagged_as_changed(self):
+        reference = _recipe()
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        compared = _recipe()
+        set_recipe_sensors(recipe=compared, sensor_names=["X-Trans IV"])
+
+        view = get_recipe_property_comparison(reference=reference, compared=compared)
+
+        row = _row(view, "sensor")
+        assert row.changed is True
+        assert row.reference_value == "X-Trans V"
+        assert row.compared_value == "X-Trans IV"
+        assert view.changed_count == 1
+
+    def test_matching_sensors_are_not_changed(self):
+        reference = _recipe()
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        compared = _recipe(white_balance_red=3)
+        set_recipe_sensors(recipe=compared, sensor_names=["X-Trans V"])
+
+        view = get_recipe_property_comparison(reference=reference, compared=compared)
+
+        assert _row(view, "sensor").changed is False
+
+    def test_unassigned_against_assigned_is_shown_but_not_changed(self):
+        reference = _recipe()
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        compared = _recipe()  # no sensor assigned
+
+        view = get_recipe_property_comparison(reference=reference, compared=compared)
+
+        row = _row(view, "sensor")
+        assert row.changed is False
+        assert row.reference_value == "X-Trans V"
+        assert row.compared_value == "Not assigned"
