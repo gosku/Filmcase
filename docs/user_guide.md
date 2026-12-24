@@ -420,7 +420,9 @@ The graph picks the recipe you have shot with the most for that film simulation 
 **reference node** and places it at the centre. All other recipes radiate outward by how many
 settings differ from the reference: the further a recipe sits from the centre, the more
 settings differ. Recipes that are one or two changes away cluster close in; recipes with many
-differences sit further out. Each node also shows its overall **closeness** to the reference as
+differences sit further out. The sensor a recipe is for counts as one of those differences, so
+an identical look built for a different sensor sits one step out rather than on top of the
+reference. Each node also shows its overall **closeness** to the reference as
 a percentage inside the circle, a quick read on how alike the two look overall, which weighs how
 much each setting differs and how much it matters rather than just counting the differences.
 

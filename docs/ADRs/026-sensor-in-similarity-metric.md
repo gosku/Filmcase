@@ -2,7 +2,7 @@
 
 **Status**: Accepted
 **Date**: 2026-12-24
-**Partially supersedes**: [ADR 019](019-recipe-similarity-metric.md), whose "Excluded from the aesthetic distance" section kept `sensor_signature` / `sensors` out of the score. This ADR brings the sensor in as one identity field and leaves the rest of ADR 019 unchanged.
+**Partially supersedes**: [ADR 019](019-recipe-similarity-metric.md), whose "Excluded from the aesthetic distance" section kept `sensor_signature` / `sensors` out of the score, and [ADR 002](002-recipe-relationship-graph.md), whose graph Hamming distance did not count the sensor. This ADR brings the sensor into both the similarity score (one identity field) and the graph distance (one Hamming unit), and leaves the rest of ADR 019 and ADR 002 unchanged.
 
 ---
 
@@ -44,6 +44,17 @@ The graph comparison panel gains a Sensor row in its Basic group, built from eac
 
 The sensor is not a recipe column, so it is injected separately rather than added to the field groups the panel builds from, and it carries its own sprite icon.
 
+### Count the sensor in the graph distance too
+
+The recipe graph (ADR 002) lays nodes out by Hamming distance: the number of fields that differ from the reference. The sensor was not among those fields, so two recipes identical in every setting but built for different sensors had distance `0` and rendered on top of each other, even though their closeness badge now reads below 100%.
+
+`sensor_signature` is added to the Hamming field set, counting as one unit when it differs. Here it is compared as a plain value, **not** with the similarity metric's wildcard rule: an empty signature differs from an assigned one. Two reasons:
+
+- The graph distance must stay a true metric. The spanning tree attaches each node to a parent on a shortest path using the triangle inequality, and the wildcard rule breaks it: an unassigned recipe would be zero distance from two recipes that are themselves one apart.
+- The goal is that no two distinct recipes coincide. Distinct recipes always differ in a setting or in the signature (identical settings with the same signature cannot both exist, per ADR 025's unique constraint), so a plain comparison guarantees a non-zero distance between any two of them.
+
+Because the sensor now contributes to distance, a hop that changes only the sensor is a real edge. The path-delta timeline (the hop-by-hop breakdown) surfaces the sensor change too, so such a hop is never drawn as an edge with nothing changed.
+
 ### One source of truth for both implementations
 
 The pure-Python oracle and the database-side annotation both read `sensor_signature`, so they compute the same value; the cross-check tests enforce that parity. ADR 025's single-sensor rule is what makes equality on that one column correct.
@@ -56,7 +67,8 @@ The pure-Python oracle and the database-side annotation both read `sensor_signat
 2. **Unassigned recipes are unaffected.** The wildcard rule keeps their scores exactly as they were before this change, so no legacy data regresses.
 3. **The near-match score is tunable only in code** for now, through `SENSOR_WEIGHT`. A runtime knob can be added later if needed.
 4. **The rest of ADR 019 stands.** Only the exclusion of the sensor is reversed; the identity/extras structure, per-field distances and weights are unchanged, and the sensor is now part of the identity the panel's info popover describes.
-5. **Visual sensor cues on recipe cards are out of scope.** Distinguishing recipes by sensor icon on cards and in the similar-recipes list is tracked as separate work.
+5. **Same-look, different-sensor recipes no longer overlap in the graph.** They sit one ring apart instead of coinciding at distance `0`. One rare side effect: an identical look where one recipe has a sensor and the other has none is one Hamming unit apart yet scores 100% similar, because the score treats an unassigned sensor as a wildcard while the topology does not. The two numbers measure different things (edit distance versus aesthetic closeness).
+6. **Visual sensor cues on recipe cards are out of scope.** Distinguishing recipes by sensor icon on cards and in the similar-recipes list is tracked as separate work.
 
 ---
 
