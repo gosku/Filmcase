@@ -147,6 +147,61 @@ class TestRecipesAtLeastSimilar:
 
         assert reference.pk not in {recipe.pk for recipe in kept}
 
+
+@pytest.mark.django_db
+class TestSensorInAnnotateSimilarity:
+    def test_matches_the_pure_reference_across_sensor_cases(self) -> None:
+        reference = _recipe(film_simulation="Classic Chrome", color=Decimal("2.0"))
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        # Same sensor, but a differing setting so it is a distinct recipe.
+        same_sensor = _recipe(film_simulation="Classic Chrome", color=Decimal("2.0"), white_balance_red=3)
+        set_recipe_sensors(recipe=same_sensor, sensor_names=["X-Trans V"])
+        # A different assigned sensor: the only penalised case.
+        different_sensor = _recipe(film_simulation="Classic Chrome", color=Decimal("2.0"))
+        set_recipe_sensors(recipe=different_sensor, sensor_names=["X-Trans IV"])
+        # No sensor assigned: a wildcard that must not be penalised.
+        unassigned = _recipe(film_simulation="Classic Chrome", color=Decimal("3.0"))
+
+        annotated = {
+            row.pk: row.similarity
+            for row in similarity.annotate_similarity(
+                models.FujifilmRecipe.objects.exclude(pk=reference.pk), reference=reference
+            )
+        }
+        for candidate in (same_sensor, different_sensor, unassigned):
+            expected = similarity.compute_similarity(a=reference, b=candidate)
+            assert annotated[candidate.pk] == pytest.approx(expected, abs=1e-9)
+
+    def test_an_unassigned_candidate_can_still_reach_a_perfect_score(self) -> None:
+        reference = _recipe(film_simulation="Velvia", color=Decimal("1.0"))
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        # Identical look, no sensor: the sensor is a wildcard, so similarity is 1.0.
+        twin = _recipe(film_simulation="Velvia", color=Decimal("1.0"))
+
+        annotated = similarity.annotate_similarity(
+            models.FujifilmRecipe.objects.filter(pk=twin.pk), reference=reference
+        ).get()
+
+        assert annotated.similarity == pytest.approx(1.0)
+
+    def test_a_sensor_mismatch_scores_below_a_sensor_match(self) -> None:
+        reference = _recipe(film_simulation="Classic Chrome", color=Decimal("2.0"))
+        set_recipe_sensors(recipe=reference, sensor_names=["X-Trans V"])
+        # Both differ from the reference by the same setting; only the sensor sets them apart.
+        match = _recipe(film_simulation="Classic Chrome", color=Decimal("2.0"), white_balance_red=3)
+        set_recipe_sensors(recipe=match, sensor_names=["X-Trans V"])
+        mismatch = _recipe(film_simulation="Classic Chrome", color=Decimal("2.0"), white_balance_red=3)
+        set_recipe_sensors(recipe=mismatch, sensor_names=["X-Trans IV"])
+
+        scores = {
+            row.pk: row.similarity
+            for row in similarity.annotate_similarity(
+                models.FujifilmRecipe.objects.exclude(pk=reference.pk), reference=reference
+            )
+        }
+
+        assert scores[mismatch.pk] < scores[match.pk]
+
     def test_a_floor_of_zero_keeps_every_other_recipe(self) -> None:
         reference = _recipe(film_simulation="Provia")
         others = [_recipe(film_simulation="Provia", white_balance_red=shift) for shift in range(1, 4)]

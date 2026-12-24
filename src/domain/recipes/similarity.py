@@ -52,6 +52,7 @@ B: float = 0.3
 
 FILM_SIM_WEIGHT: float = 2.0        # film_simulation counts double other identity fields
 IDENTITY_FIELD_WEIGHT: float = 1.0
+SENSOR_WEIGHT: float = 1.0          # sensor counts as one identity field (ADR 026)
 MODULATOR_WEIGHT: float = 2.0       # each modulator counts double each effect
 EFFECT_WEIGHT: float = 1.0
 
@@ -269,6 +270,23 @@ def white_balance_distance(a: str, b: str) -> float:
     return WB_AUTO_PENALTY
 
 
+def sensor_distance(a_signature: str, b_signature: str) -> float | None:
+    """
+    Return the ``[0, 1]`` distance between two sensor signatures, or ``None``
+    when the sensor cannot be compared.
+
+    The comparison is binary (ADR 026): two identical signatures are ``0.0`` and
+    two distinct assigned signatures are ``1.0``. When either signature is empty
+    (the recipe has no sensor assigned) the sensor is a wildcard and the field is
+    skipped entirely by returning ``None``, so an unassigned recipe is never
+    penalised on sensor. The single-sensor rule (ADR 025) guarantees each
+    signature is one canonical value, so plain equality is enough.
+    """
+    if not a_signature or not b_signature:
+        return None
+    return 0.0 if a_signature == b_signature else 1.0
+
+
 # ---------------------------------------------------------------------------
 # Pure-Python reference implementation (test oracle / one-off pairs)
 # ---------------------------------------------------------------------------
@@ -335,6 +353,7 @@ def compute_similarity_breakdown(
     _accumulate(identity, wb_shift, IDENTITY_FIELD_WEIGHT)
     _accumulate(identity, _numeric_distance(a.highlight, b.highlight, HIGHLIGHT_SPAN), IDENTITY_FIELD_WEIGHT)
     _accumulate(identity, _numeric_distance(a.shadow, b.shadow, SHADOW_SPAN), IDENTITY_FIELD_WEIGHT)
+    _accumulate(identity, sensor_distance(a.sensor_signature, b.sensor_signature), SENSOR_WEIGHT)
 
     mono_a = _is_monochrome(a.film_simulation)
     mono_b = _is_monochrome(b.film_simulation)
@@ -598,6 +617,26 @@ def annotate_similarity(
     for num, den in _color_mono_terms(reference):
         identity_num.append(num)
         identity_den.append(den)
+
+    # Sensor: a binary identity field (ADR 026). When the reference is unassigned
+    # the sensor is a wildcard for every candidate, so the field is dropped from
+    # the score entirely. Otherwise a candidate with no sensor is itself a
+    # wildcard (contributes nothing), a matching signature scores 0, and any
+    # other assigned signature is a maximal difference.
+    if reference.sensor_signature:
+        sensor_num = Case(
+            When(sensor_signature="", then=_f(0.0)),
+            When(sensor_signature=reference.sensor_signature, then=_f(0.0)),
+            default=_f(SENSOR_WEIGHT * MAXED_DISTANCE),
+            output_field=FloatField(),
+        )
+        sensor_den = Case(
+            When(sensor_signature="", then=_f(0.0)),
+            default=_f(SENSOR_WEIGHT),
+            output_field=FloatField(),
+        )
+        identity_num.append(sensor_num)
+        identity_den.append(sensor_den)
 
     # --- Extras round ---
     if reference.dynamic_range:

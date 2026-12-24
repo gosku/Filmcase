@@ -125,6 +125,23 @@ class TestWhiteBalanceDistance:
         assert similarity.white_balance_distance("Auto", "Auto (white priority)") == similarity.WB_AUTO_PENALTY
 
 
+class TestSensorDistance:
+    def test_identical_signatures_are_zero(self) -> None:
+        assert similarity.sensor_distance("x-trans v", "x-trans v") == 0.0
+
+    def test_two_distinct_assigned_signatures_are_maximal(self) -> None:
+        assert similarity.sensor_distance("x-trans iv", "x-trans v") == 1.0
+
+    def test_empty_reference_signature_is_a_wildcard(self) -> None:
+        assert similarity.sensor_distance("", "x-trans v") is None
+
+    def test_empty_candidate_signature_is_a_wildcard(self) -> None:
+        assert similarity.sensor_distance("x-trans v", "") is None
+
+    def test_two_empty_signatures_are_a_wildcard(self) -> None:
+        assert similarity.sensor_distance("", "") is None
+
+
 class TestClosenessLabel:
     def test_very_close_at_the_top(self) -> None:
         assert similarity.closeness_label(0.97) == "Very close"
@@ -221,3 +238,27 @@ class TestComputeSimilarityBreakdown:
         breakdown = similarity.compute_similarity_breakdown(a=v2, b=tri_x, identity_weight=0.6, extras_weight=0.4)
         expected = breakdown.identity_score * (0.6 + 0.4 * breakdown.extras_score)
         assert breakdown.similarity == pytest.approx(expected)
+
+
+class TestSensorInSimilarity:
+    def test_same_sensor_leaves_an_identical_pair_perfect(self) -> None:
+        a = _recipe(**_PORTRA_V2, sensor_signature="x-trans v")
+        b = _recipe(**_PORTRA_V2, sensor_signature="x-trans v")
+        assert similarity.compute_similarity(a=a, b=b) == pytest.approx(1.0)
+
+    def test_different_sensors_drop_an_otherwise_identical_pair_below_one(self) -> None:
+        a = _recipe(**_PORTRA_V2, sensor_signature="x-trans iv")
+        b = _recipe(**_PORTRA_V2, sensor_signature="x-trans v")
+        assert similarity.compute_similarity(a=a, b=b) < 1.0
+
+    def test_the_sensor_penalty_falls_entirely_on_the_identity_round(self) -> None:
+        a = _recipe(**_PORTRA_V2, sensor_signature="x-trans iv")
+        b = _recipe(**_PORTRA_V2, sensor_signature="x-trans v")
+        breakdown = similarity.compute_similarity_breakdown(a=a, b=b)
+        assert breakdown.identity_score < 1.0
+        assert breakdown.extras_score == pytest.approx(1.0)
+
+    def test_an_unassigned_recipe_is_never_penalised_on_sensor(self) -> None:
+        a = _recipe(**_PORTRA_V2, sensor_signature="x-trans v")
+        b = _recipe(**_PORTRA_V2, sensor_signature="")
+        assert similarity.compute_similarity(a=a, b=b) == pytest.approx(1.0)
