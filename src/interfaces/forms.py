@@ -87,6 +87,11 @@ class CreateRecipe(forms.Form):
         validators=[validators.MinValueValidator(-4), validators.MaxValueValidator(4)],
     )
     clarity = forms.IntegerField(
+        # Clarity does not exist on pre-X-Trans IV bodies (e.g. the X-T2), where
+        # it must be stored as None so a form-created recipe dedups against an
+        # image-imported one. The form lets the user mark it "not applicable"
+        # (an empty submission), which cleans to None here.
+        required=False,
         initial=0,
         validators=[validators.MinValueValidator(-5), validators.MaxValueValidator(5)],
     )

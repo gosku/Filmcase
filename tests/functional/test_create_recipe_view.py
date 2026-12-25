@@ -47,6 +47,10 @@ class TestCreateRecipeView:
         response = client.get(_URL)
         assert response.status_code == 200
 
+    def test_get_renders_na_toggle_for_clarity(self, client) -> None:
+        content = client.get(_URL).content.decode()
+        assert 'class="na-checkbox" data-target="id_clarity"' in content
+
     def test_post_with_valid_data_redirects(self, client) -> None:
         response = client.post(_URL, _valid_data())
         assert response.status_code == 302
@@ -94,6 +98,25 @@ class TestCreateRecipeView:
     def test_post_with_clarity_above_max_shows_error(self, client) -> None:
         form = client.post(_URL, _valid_data(clarity="6")).context["form"]
         assert "clarity" in form.errors
+
+    # ── Clarity not-applicable (None) ─────────────────────────────
+
+    def test_clarity_present_is_preserved(self) -> None:
+        form = _bound_form(clarity="3")
+        assert form.cleaned_data["clarity"] == 3
+
+    def test_omitted_clarity_cleans_to_none(self) -> None:
+        # A checked "N/A" box disables the slider, so the browser omits clarity
+        # from the POST; the optional field then cleans to None.
+        data = _valid_data()
+        del data["clarity"]
+        form = interface_forms.CreateRecipe(data=data)
+        assert form.is_valid()
+        assert form.cleaned_data["clarity"] is None
+
+    def test_blank_clarity_cleans_to_none(self) -> None:
+        form = _bound_form(clarity="")
+        assert form.cleaned_data["clarity"] is None
 
     def test_post_with_white_balance_red_above_max_shows_error(self, client) -> None:
         form = client.post(_URL, _valid_data(white_balance_red="10")).context["form"]
@@ -214,6 +237,50 @@ class TestCreateRecipeViewSubmission:
         assert response.status_code == 200
         errors = response.context["form"].non_field_errors()
         assert any("unexpected error" in e.lower() for e in errors)
+
+
+@pytest.mark.django_db
+class TestCreateRecipeViewClarityNotApplicable:
+    """
+    A form submission that marks clarity "N/A" (omits the field) must store
+    None, not 0, so the recipe dedups against one imported from an image taken
+    on a camera without Clarity (e.g. the X-T2), where clarity is None.
+    """
+
+    def test_post_without_clarity_stores_none(self, client) -> None:
+        data = _valid_data(name="No Clarity")
+        del data["clarity"]
+
+        client.post(_URL, data)
+
+        recipe = models.FujifilmRecipe.objects.get(name="No Clarity")
+        assert recipe.clarity is None
+
+    def test_none_clarity_dedups_against_existing_none_recipe(self, client) -> None:
+        first = _valid_data(name="First")
+        del first["clarity"]
+        client.post(_URL, first)
+
+        second = _valid_data(name="Second")
+        del second["clarity"]
+        response = client.post(_URL, second)
+
+        assert response.status_code == 200
+        errors = response.context["form"].non_field_errors()
+        assert any("already exists" in e for e in errors)
+        assert models.FujifilmRecipe.objects.count() == 1
+
+    def test_zero_and_none_clarity_are_distinct_recipes(self, client) -> None:
+        # None (not applicable) and 0 (applicable, neutral) are deliberately
+        # different identities; the form must be able to produce either.
+        client.post(_URL, _valid_data(name="Zero", clarity="0"))
+
+        none_data = _valid_data(name="None")
+        del none_data["clarity"]
+        response = client.post(_URL, none_data)
+
+        assert response.status_code == 302
+        assert models.FujifilmRecipe.objects.count() == 2
 
 
 @pytest.mark.django_db
