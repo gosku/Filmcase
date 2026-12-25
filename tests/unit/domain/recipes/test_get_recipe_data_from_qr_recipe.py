@@ -100,6 +100,30 @@ class TestGetRecipeDataFromQRRecipe:
         assert result.monochromatic_color_warm_cool is None
         assert result.monochromatic_color_magenta_green is None
 
+    def test_clarity_stays_none_when_absent(self) -> None:
+        # The exporter omits clarity for cameras without it (pre-X-Trans IV
+        # bodies such as the X-T2). The import must keep None, not coerce it to
+        # "0", so the recipe dedups against one imported from such a camera.
+        result = card_queries.get_recipe_data_from_qr_recipe(qr_recipe=_valid_qr(), image_path="card.jpg")
+
+        assert result.clarity is None
+
+    def test_clarity_zero_is_preserved(self) -> None:
+        result = card_queries.get_recipe_data_from_qr_recipe(qr_recipe=_valid_qr(clarity=0), image_path="card.jpg")
+
+        assert result.clarity == "0"
+
+    def test_mono_fields_stay_none_when_absent_on_mono_sim(self) -> None:
+        # On a mono sim, normalize_recipe_data does not null the toning fields,
+        # so an absent value must already be None (not coerced "0") for cameras
+        # without the monochromatic toning grid.
+        qr = _valid_qr(film_simulation="Acros STD")
+
+        result = card_queries.get_recipe_data_from_qr_recipe(qr_recipe=qr, image_path="card.jpg")
+
+        assert result.monochromatic_color_warm_cool is None
+        assert result.monochromatic_color_magenta_green is None
+
     def test_defaults_grain_size_to_none_when_roughness_is_off(self) -> None:
         qr = _valid_qr(grain_roughness="Off", grain_size=None)
 

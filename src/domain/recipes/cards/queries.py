@@ -424,9 +424,12 @@ def get_recipe_data_from_qr_recipe(
     canonical defaults for fields that the QR payload omits:
       - Decimal fields go from int/float back to signed string ("+1", "-1.5", "0").
       - color_chrome_effect/fx_blue default to "Off" when absent.
-      - sharpness/high_iso_nr/clarity default to "0" when absent.
+      - sharpness/high_iso_nr default to "0" when absent.
+      - clarity stays None when absent: it is not applicable on cameras without
+        it (pre-X-Trans IV bodies such as the X-T2), where the exporter omits it.
       - highlight/shadow default to "0" when absent.
-      - color/monochromatic_color_* default to "0" when absent.
+      - color defaults to "0" when absent; monochromatic_color_* stay None when
+        absent, as they are not applicable on cameras without the toning grid.
       - dynamic_range defaults to "" when absent.
 
     Inapplicable fields are then set to None by normalize_recipe_data():
@@ -453,14 +456,14 @@ def get_recipe_data_from_qr_recipe(
                 color_chrome_fx_blue=qr_recipe.color_chrome_fx_blue or "Off",
                 sharpness=_signed_decimal_or_none(qr_recipe.sharpness) or "0",
                 high_iso_nr=_signed_decimal_or_none(qr_recipe.high_iso_nr) or "0",
-                clarity=_signed_decimal_or_none(qr_recipe.clarity) or "0",
+                clarity=_signed_decimal_or_none(qr_recipe.clarity),
                 dynamic_range=qr_recipe.dynamic_range if qr_recipe.dynamic_range is not None else "",
                 grain_size=qr_recipe.grain_size,
                 highlight=_signed_decimal_or_none(qr_recipe.highlight) or "0",
                 shadow=_signed_decimal_or_none(qr_recipe.shadow) or "0",
                 color=_signed_decimal_or_none(qr_recipe.color) or "0",
-                monochromatic_color_warm_cool=_signed_decimal_or_none(qr_recipe.monochromatic_color_warm_cool) or "0",
-                monochromatic_color_magenta_green=_signed_decimal_or_none(qr_recipe.monochromatic_color_magenta_green) or "0",
+                monochromatic_color_warm_cool=_signed_decimal_or_none(qr_recipe.monochromatic_color_warm_cool),
+                monochromatic_color_magenta_green=_signed_decimal_or_none(qr_recipe.monochromatic_color_magenta_green),
                 # v=1 payloads omit ``sensors``; the dataclass leaves it None there.
                 # v=2 payloads may include it; either way we settle on an empty
                 # tuple when absent so the FujifilmRecipeData validator is happy.
