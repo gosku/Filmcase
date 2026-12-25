@@ -246,6 +246,78 @@ class TestEditRecipeViewHasImages:
 
 
 @pytest.mark.django_db
+class TestEditRecipeViewClarityNotApplicable:
+    """
+    Clarity is None on pre-X-Trans IV bodies. Editing must preserve None rather
+    than coerce it to 0, including the name-only edit of a locked recipe, whose
+    disabled clarity slider is omitted from the POST and backfilled.
+    """
+
+    def test_get_renders_na_toggle_unchecked_when_clarity_set(self, client) -> None:
+        recipe = FujifilmRecipeFactory(clarity=2)
+        content = client.get(_url(recipe.pk)).content.decode()
+        soup = BeautifulSoup(content, "html.parser")
+        checkbox = soup.find("input", {"class": "na-checkbox", "data-target": "id_clarity"})
+        assert checkbox is not None
+        assert not checkbox.has_attr("checked")
+
+    def test_get_renders_na_toggle_checked_when_clarity_none(self, client) -> None:
+        recipe = FujifilmRecipeFactory(clarity=None)
+        content = client.get(_url(recipe.pk)).content.decode()
+        soup = BeautifulSoup(content, "html.parser")
+        checkbox = soup.find("input", {"class": "na-checkbox", "data-target": "id_clarity"})
+        assert checkbox is not None
+        assert checkbox.has_attr("checked")
+
+    def test_editable_recipe_post_without_clarity_stores_none(self, client) -> None:
+        recipe = FujifilmRecipeFactory(clarity=0)
+        data = _valid_data(film_simulation=recipe.film_simulation, name=recipe.name or "R")
+        del data["clarity"]
+
+        response = client.post(_url(recipe.pk), data)
+
+        assert response.status_code == 302
+        recipe.refresh_from_db()
+        assert recipe.clarity is None
+
+    def test_locked_recipe_name_only_edit_keeps_clarity_none(self, client) -> None:
+        from decimal import Decimal
+
+        recipe = FujifilmRecipeFactory(
+            name="Old Name",
+            film_simulation="Provia",
+            dynamic_range="DR100",
+            d_range_priority="Off",
+            grain_roughness="Off",
+            grain_size="Off",
+            color_chrome_effect="Off",
+            color_chrome_fx_blue="Off",
+            white_balance="Auto",
+            white_balance_red=0,
+            white_balance_blue=0,
+            highlight=Decimal("0"),
+            shadow=Decimal("0"),
+            color=0,
+            sharpness=0,
+            high_iso_nr=0,
+            clarity=None,
+        )
+        ImageFactory(fujifilm_recipe=recipe)
+        # The locked clarity slider is disabled, so a real browser omits it; the
+        # backfill must leave it unset so the field stays None and the edit is a
+        # name-only change rather than a rejected settings change.
+        data = _valid_data(film_simulation="Provia", name="New Name")
+        del data["clarity"]
+
+        response = client.post(_url(recipe.pk), data)
+
+        assert response.status_code == 302
+        recipe.refresh_from_db()
+        assert recipe.name == "New Name"
+        assert recipe.clarity is None
+
+
+@pytest.mark.django_db
 class TestEditRecipeNoticeBanner:
     def _create_version_link(self, client, recipe):
         response = client.get(_url(recipe.pk))

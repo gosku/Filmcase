@@ -113,6 +113,26 @@
       flex-shrink: 0;
     }
 
+    .na-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.8rem;
+      color: var(--color-text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .na-toggle input {
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .slider-wrap input[type="range"]:disabled {
+      opacity: 0.35;
+    }
+
     /* ── White Balance widget ──────────────────────────────────── */
 
     .wb-layout {
@@ -390,6 +410,10 @@
                    min="-9" max="9" step="1" value="0"
                    oninput="document.getElementById('mono-wc-val').textContent = formatSign(this.value)">
             <span class="slider-value" id="mono-wc-val">0</span>
+            <label class="na-toggle" title="Mark as not applicable (cameras without monochromatic toning)">
+              <input type="checkbox" class="na-checkbox" data-target="id_mono_warm_cool" data-value="mono-wc-val">
+              N/A
+            </label>
           </div>
         </div>
       </div>
@@ -402,6 +426,10 @@
                    min="-9" max="9" step="1" value="0"
                    oninput="document.getElementById('mono-mg-val').textContent = formatSign(this.value)">
             <span class="slider-value" id="mono-mg-val">0</span>
+            <label class="na-toggle" title="Mark as not applicable (cameras without monochromatic toning)">
+              <input type="checkbox" class="na-checkbox" data-target="id_mono_mag_green" data-value="mono-mg-val">
+              N/A
+            </label>
           </div>
         </div>
       </div>
@@ -581,6 +609,10 @@
             <input type="range" name="clarity" id="id_clarity" min="-5" max="5" step="1" value="0"
                    oninput="document.getElementById('clarity-val').textContent = formatSign(this.value)">
             <span class="slider-value" id="clarity-val">0</span>
+            <label class="na-toggle" title="Mark as not applicable (e.g. cameras without Clarity, such as the X-T2)">
+              <input type="checkbox" class="na-checkbox" data-target="id_clarity" data-value="clarity-val">
+              N/A
+            </label>
           </div>
         </div>
       </div>
@@ -736,6 +768,29 @@
     applyGrainConstraints();
     applyDRangeConstraints();
     applyWBConstraints();
+  })();
+
+  // "N/A" toggles: a checked box disables its slider so the browser omits it
+  // from the POST, which the form cleans to None (not applicable).
+  (function () {
+    function syncNa(cb) {
+      var slider = document.getElementById(cb.getAttribute('data-target'));
+      if (!slider) { return; }
+      var valSpan = document.getElementById(cb.getAttribute('data-value'));
+      // Never re-enable a slider that is locked for another reason.
+      if (!cb.disabled) {
+        slider.disabled = cb.checked;
+      }
+      if (valSpan) {
+        valSpan.textContent = cb.checked ? 'N/A' : formatSign(slider.value);
+      }
+    }
+    document.querySelectorAll('.na-checkbox').forEach(function (cb) {
+      if (!cb.disabled) {
+        cb.addEventListener('change', function () { syncNa(cb); });
+      }
+      syncNa(cb);
+    });
   })();
 </script>
 

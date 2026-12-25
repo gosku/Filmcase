@@ -242,7 +242,10 @@ _Import Recipes_ menu:
 
 Alternatively, you can **create a recipe manually** using the _Create Recipe_ button.
 This opens a form where you can dial in every parameter (film simulation, tone, grain,
-white balance, and more) without needing a source image or card.
+white balance, and more) without needing a source image or card. Settings that some
+cameras lack, such as Clarity (absent on bodies before the X-T4 generation) and the
+monochromatic toning sliders, carry an _N/A_ checkbox: tick it to mark the setting as
+not applicable so the recipe matches one imported from a camera without that control.
 
 ![Create recipe manually](images/create_recipe_manually.jpg)
 

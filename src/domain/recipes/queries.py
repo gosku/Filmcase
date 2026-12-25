@@ -133,7 +133,10 @@ def recipe_from_db(*, recipe: models.FujifilmRecipe) -> recipe_dataclasses.Fujif
             white_balance_blue=recipe.white_balance_blue,
             sharpness=_decimal_str_or_none(recipe.sharpness) or "0",
             high_iso_nr=_decimal_str_or_none(recipe.high_iso_nr) or "0",
-            clarity=_decimal_str_or_none(recipe.clarity) or "0",
+            # Clarity is None on pre-X-Trans IV bodies. Preserve None (do not
+            # coerce to "0") so it round-trips through edits and so dedup and
+            # similarity treat a not-applicable clarity as distinct from 0.
+            clarity=_decimal_str_or_none(recipe.clarity),
             dynamic_range=recipe.dynamic_range or None,
             grain_size=recipe.grain_size or None,
             highlight=_decimal_str_or_none(recipe.highlight),
@@ -879,7 +882,10 @@ def locked_recipe_settings_form_defaults(*, recipe: models.FujifilmRecipe) -> di
         **({"monochromatic_color_magenta_green": str(recipe.monochromatic_color_magenta_green)} if recipe.monochromatic_color_magenta_green is not None else {}),
         "sharpness": str(recipe.sharpness) if recipe.sharpness is not None else "0",
         "high_iso_nr": str(recipe.high_iso_nr) if recipe.high_iso_nr is not None else "0",
-        "clarity": str(recipe.clarity) if recipe.clarity is not None else "0",
+        # Clarity is None on pre-X-Trans IV bodies. Omit it when None so the
+        # backfilled POST leaves the (now optional) clarity field empty, which
+        # cleans to None and keeps the locked recipe's value unchanged.
+        **({"clarity": str(recipe.clarity)} if recipe.clarity is not None else {}),
     }
     if kelvin is not None:
         defaults["kelvin_temperature"] = str(kelvin)
